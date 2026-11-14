@@ -7,7 +7,7 @@ interface RouteContext {
 
 export async function GET(req: Request, ctx: RouteContext) {
   const { id } = ctx.params
-  const bill = getBill(id)
+  const bill = await getBill(id)
   if (!bill) return NextResponse.json({ error: 'Bill not found' }, { status: 404 })
   return NextResponse.json({ bill })
 }
@@ -19,7 +19,7 @@ export async function PATCH(req: Request, ctx: RouteContext) {
 
   // Special-case payment recording when amountPaid delta is requested
   if (typeof patch.recordPayment === 'number') {
-    const bill = recordPayment(
+    const bill = await recordPayment(
       id,
       patch.recordPayment,
       patch.payerName,
@@ -30,14 +30,14 @@ export async function PATCH(req: Request, ctx: RouteContext) {
     return NextResponse.json({ bill })
   }
 
-  const updated = updateBill(id, patch)
+  const updated = await updateBill(id, patch)
   if (!updated) return NextResponse.json({ error: 'Bill not found' }, { status: 404 })
   return NextResponse.json({ bill: updated })
 }
 
 export async function DELETE(req: Request, ctx: RouteContext) {
   const { id } = ctx.params
-  const ok = deleteBill(id)
+  const ok = await deleteBill(id)
   if (!ok) return NextResponse.json({ error: 'Bill not found' }, { status: 404 })
   return NextResponse.json({ success: true })
 }

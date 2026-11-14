@@ -5,7 +5,7 @@ import type { BillInput } from '@/lib/types'
 export async function GET(req: Request) {
   const url = new URL(req.url)
   const includePending = url.searchParams.get('include_pending') === '1'
-  const bills = includePending ? readBills() : getApprovedBills()
+  const bills = includePending ? await readBills() : await getApprovedBills()
   return NextResponse.json({ bills })
 }
 
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   if (missing) {
     return NextResponse.json({ error: `Missing required field: ${missing}` }, { status: 400 })
   }
-  const bill = addBill({
+  const bill = await addBill({
     billId: body.billId ?? '',
     studentName: body.studentName,
     billType: body.billType ?? 'General Bill',
