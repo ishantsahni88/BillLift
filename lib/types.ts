@@ -27,6 +27,7 @@ export interface Bill {
   createdAt: string
   evidenceUrl: string | null
   ownerPhone: string | null
+  ownerEmail: string | null
   isTest: boolean
   payerName: string | null
   payerPhone: string | null
@@ -43,5 +44,6 @@ export interface BillInput {
   school: string
   description: string
   ownerPhone: string | null
+  ownerEmail: string | null
   evidenceUrl: string | null
 }

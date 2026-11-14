@@ -22,6 +22,7 @@ if (DATABASE_URL) {
 
 export interface DBBill extends Bill {
   id: string
+  ownerEmail: string | null
 }
 
 export async function readBillsDb(): Promise<DBBill[]> {
@@ -81,6 +82,7 @@ export async function newBillDb(input: BillInput): Promise<DBBill> {
     createdAt: new Date().toISOString(),
     evidenceUrl: input.evidenceUrl ?? null,
     ownerPhone: input.ownerPhone ?? null,
+    ownerEmail: input.ownerEmail ?? null,
     isTest: false,
     payerName: null,
     payerPhone: null,
@@ -273,6 +275,7 @@ export async function readBills(): Promise<Bill[]> {
       createdAt: b.createdAt,
       evidenceUrl: b.evidenceUrl,
       ownerPhone: b.ownerPhone,
+      ownerEmail: b.ownerEmail ?? null,
       isTest: b.isTest,
       payerName: b.payerName,
       payerPhone: b.payerPhone,
@@ -301,6 +304,7 @@ export async function writeBills(bills: Bill[]): Promise<void> {
       createdAt: b.createdAt,
       evidenceUrl: b.evidenceUrl,
       ownerPhone: b.ownerPhone,
+      ownerEmail: b.ownerEmail ?? null,
       isTest: b.isTest,
       payerName: b.payerName,
       payerPhone: b.payerPhone,
@@ -330,6 +334,7 @@ export function newBill(input: BillInput): Bill {
     createdAt: new Date().toISOString(),
     evidenceUrl: input.evidenceUrl ?? null,
     ownerPhone: input.ownerPhone ?? null,
+    ownerEmail: input.ownerEmail ?? null,
     isTest: false,
     payerName: null,
     payerPhone: null,
@@ -399,6 +404,7 @@ export async function getApprovedBills(): Promise<Bill[]> {
       createdAt: b.createdAt,
       evidenceUrl: b.evidenceUrl,
       ownerPhone: b.ownerPhone,
+      ownerEmail: b.ownerEmail ?? null,
       isTest: b.isTest,
       payerName: b.payerName,
       payerPhone: b.payerPhone,
@@ -430,6 +436,7 @@ export async function getBill(id: string): Promise<Bill | null> {
         createdAt: dbBill.createdAt,
         evidenceUrl: dbBill.evidenceUrl,
         ownerPhone: dbBill.ownerPhone,
+        ownerEmail: dbBill.ownerEmail ?? null,
         isTest: dbBill.isTest,
         payerName: dbBill.payerName,
         payerPhone: dbBill.payerPhone,

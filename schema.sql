@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS bills (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   evidence_url TEXT,
   owner_phone TEXT,
+  owner_email TEXT,
   is_test BOOLEAN DEFAULT false,
   payer_name TEXT,
   payer_phone TEXT,

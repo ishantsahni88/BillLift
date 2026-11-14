@@ -24,6 +24,7 @@ export async function POST(req: Request) {
     school: body.school,
     description: body.description,
     ownerPhone: body.ownerPhone ?? null,
+    ownerEmail: body.ownerEmail ?? null,
     evidenceUrl: body.evidenceUrl ?? null,
   })
   return NextResponse.json({ bill }, { status: 201 })

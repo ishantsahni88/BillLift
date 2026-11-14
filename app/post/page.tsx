@@ -30,6 +30,7 @@ export default function PostBillPage() {
     school: '',
     description: '',
     owner_phone: '',
+    owner_email: '',
   })
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -137,6 +138,10 @@ export default function PostBillPage() {
             <label className="text-[11px] text-slate-400 flex items-center gap-1"><Phone className="w-3 h-3" />Your Phone (Owner) * - donors/admin can contact you</label>
             <input value={form.owner_phone} onChange={(e) => setForm({ ...form, owner_phone: e.target.value })} placeholder="0551234567 or 233551234567" className="w-full mt-1 bg-black/30 border border-white/10 rounded-xl px-3 py-3 text-sm" />
             <p className="text-[10px] text-slate-500 mt-1">{cleanPreviewPhone ? `Saved as ${cleanPreviewPhone} ✓ ${cleanPreviewPhone.length >= 12 ? 'Valid' : 'Invalid'}` : 'Enter Ghana number - will be verified by admin, hidden from public until approved'}</p>
+          </div>
+          <div>
+            <label className="text-[11px] text-slate-400">Your Email (for notifications)</label>
+            <input value={form.owner_email} onChange={(e) => setForm({ ...form, owner_email: e.target.value })} placeholder="you@email.com (optional)" className="w-full mt-1 bg-black/30 border border-white/10 rounded-xl px-3 py-3 text-sm" />
           </div>
           <div>
             <label className="text-[11px] text-slate-400">Your Story *</label>
