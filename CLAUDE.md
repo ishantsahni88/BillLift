@@ -4,13 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Billionaire-Swipe** — a swipe-based dating/discovery web app modeled after Tinder's UX.
+**SwipeDebt** — a swipe-based Ghana bill-clearing web app modeled after Tinder's UX. Users post bills (school fees, electricity, rent, medical, etc.) with evidence; donors swipe right to help or left to pass. Admins verify/approve bills. Contributions tracked via localStorage; bills persisted as JSON in `.data/`.
 
 ## Tech Stack
 
 - **Framework:** Next.js 14 (App Router) + React 18
 - **Language:** TypeScript
-- **Styling:** Tailwind CSS (dark theme, gradient backgrounds)
+- **Styling:** Tailwind CSS (dark theme #0a0f1e, amber/emerald accents)
 - **Linting:** ESLint (`next/core-web-vitals`) via `next lint`
 - **Formatting:** Prettier (no semicolons, single quotes, trailing commas es5)
 
@@ -29,18 +29,36 @@ npm run format:check # Check Prettier formatting
 
 ```
 app/
-  layout.tsx       # Root layout with metadata (Server Component)
-  page.tsx         # Home page (Client Component with SwipeDeck)
-  globals.css     # Tailwind directives + base styles
-  matches/
-    page.tsx       # /matches page
+  layout.tsx       # Root layout, metadata, PWA tags
+  page.tsx         # Home page - swipe deck + search + filters + grid/swipe toggle
+  globals.css      # Tailwind directives + base styles
+  matches/         # User's contribution history
+    page.tsx
+  pay/[id]/        # Bill payment page (client contribution recording)
+    page.tsx
+  post/            # Bill posting form with evidence upload
+    page.tsx
+  admin/           # Admin dashboard - approve/reject bills, view evidence
+    page.tsx
+  api/bills/route.ts      # GET approved bills, POST create bill
+  api/bills/[id]/route.ts # GET bill, PATCH status/payment, DELETE
+  api/upload/route.ts     # POST file upload -> public/uploads/evidence/
 components/
-  SwipeCard.tsx    # Full-card swipe component with emoji photo + gradient bg
-  SwipeDeck.tsx    # 3-card stacked deck with drag-to-swipe + action buttons
+  SwipeCard.tsx    # Drag-to-swipe card with HELP/PASS badges + exit animation
+  SwipeDeck.tsx    # 3-card stacked deck, swipe persistence, ClearedCelebration trigger
+  ClearedCelebration.tsx  # Modal celebration when bill reaches 0 remaining
+  OnboardingOverlay.tsx   # First-run welcome splash via localStorage
 lib/
-  types.ts         # Profile interface (added photo + gradient fields)
-  data/
-    profiles.ts    # Seed data with emojis + Tailwind gradient strings
+  store.ts         # Server-side JSON file operations (read/write/update/delete bills)
+  storage.ts       # localStorage helpers (contributions, swiped bill ids)
+  types.ts         # Bill, BillInput, BillStatus types
+  utils.ts         # formatMoney, progressPercent, maskPhone, normalizeGhanaPhone
+.data/bills.json   # Seed data: bills persisted as JSON (gitignored)
+public/
+  manifest.json    # PWA manifest
+  icons/           # PWA icons
+  uploads/evidence/ # Uploaded evidence files (gitignored)
+vercel.json        # Vercel deployment config
 ```
 
 - Path alias: `@/*` → repo root (e.g. `@/components/...`, `@/lib/...`)
@@ -49,23 +67,29 @@ lib/
 
 - `app/` uses Next.js App Router file conventions (route segments per folder).
 - Server components stay default; interactive components requiring state/handlers must start with `'use client'` and live in `components/`.
-- `SwipeDeck` is a Client Component holding deck state (`useState` over `Profile[]`). It exposes `onMatch(profile)` callback on right-swipe.
-- Swipe flow: drag right = like, drag left = pass. Also click bottom buttons (✕ / ♥). On like, `onMatch(profile)` fires.
+- `layout.tsx` is a Server Component; `OnboardingOverlay` is the client component handling first-run localStorage logic.
+- `SwipeDeck` is a Client Component holding deck state (`useState` over `Bill[]`). Exposes `onHelp`/`onPass` callbacks.
+- Swipe flow: drag right = help (donate), drag left = pass. Click bottom buttons in card.
+- Persistence: bills in `.data/bills.json` (server); contributions + swipes in localStorage (client).
+- `recordPayment` API increments `amountPaid` and flips status to `paid` when cleared.
+- `getSwipedBillIds()` filters already-swiped bills out of the deck.
+- Test bills (`isTest: true`) are hidden from approved-bills listing.
 
-## UI Redesign (Tinder-style)
+## MVP Status
 
-| Component | Changes |
-|-----------|---------|
-| `SwipeCard` | Full-card gradient background per profile (Tailwind gradient strings), emoji "photo", dark overlay gradient, bottom info drawer, LIKE/NOPE badges animate in during drag with degree rotation |
-| `SwipeDeck` | Stacked 3-card depth with scale+opacity falloff, bottom action buttons, pointer-gesture drag on card |
-| `Profile` type | Added `photo` (emoji) and `gradient` (Tailwind gradient string) fields |
-| `profiles.ts` | Updated 3 profiles with unique emojis + gradients (`from-amber-600 via-orange-600 to-rose-700`, etc.) |
+- Core swipe UX (help/pass, celebration on clear) ✅
+- Bill posting with evidence upload ✅
+- Admin approve/reject dashboard ✅
+- User contribution history (/matches) ✅
+- Payment recording (/pay/[id]) ✅
+- Search + bill type filters + grid/swipe toggle ✅
+- First-run onboarding splash ✅
+- PWA manifest + icons ✅
+- Durable persistence ✅ (local JSON file for demo; needs hosted DB for production on Vercel)
 
-Key decisions:
-- Dark theme is intentional (e.g., `bg-primary` background).
-- Gradient colors are defined in `tailwind.config.ts` (`primary: #0F172A`, `accent: #10B981`, `gold: #F59E0B`).
-- Drag threshold = 100px; rotation = `dragX / 12` degrees; badge opacity proportional to drag distance.
+## Known Limitations
 
-## Current State
-
-Pre-scaffold MVP with hardcoded profiles and Tinder-style swipe interaction. No backend, no persistence, no tests yet. The deck shows 3 profiles stacked; swiping the top card removes it and reveals the next.
+- File-based storage (`.data/bills.json`, `public/uploads/evidence/`) does not persist across serverless invocations on Vercel. Production deploy requires a hosted database via Vercel Marketplace (Neon/Supabase/Upstash).
+- No real payment provider integration yet (amounts recorded manually via API).
+- No server-side auth; admin uses client-side password.
+- No tests yet.
