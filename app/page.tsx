@@ -7,6 +7,7 @@ import { Search, MapPin, Phone, CheckCircle, Eye, DollarSign, Share2, Layers, La
 import type { Bill } from '@/lib/types'
 import { formatMoney, progressPercent, maskPhone } from '@/lib/utils'
 import { SwipeDeck } from '@/components/SwipeDeck'
+import { getSwipedBillIds } from '@/lib/storage'
 
 const BILL_TYPES = ['All', 'School fees', 'Rent', 'ECG / Electricity', 'Water Bill', 'Medical Bill', 'General Bill', 'Emergency']
 
@@ -128,7 +129,7 @@ export default function HomePage() {
           </div>
         ) : view === 'swipe' ? (
           <div className="max-w-6xl mx-auto p-4">
-            <SwipeDeck bills={filtered} onHelp={handleHelp} onPass={handlePass} />
+            <SwipeDeck bills={filtered.filter((b) => !getSwipedBillIds().includes(b.id))} onHelp={handleHelp} onPass={handlePass} />
           </div>
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">

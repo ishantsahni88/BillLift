@@ -43,3 +43,30 @@ export function clearContributions() {
   if (typeof window === 'undefined') return
   window.localStorage.removeItem(KEY)
 }
+
+const SWIPED_KEY = 'swipedebt_swiped'
+
+export function getSwipedBillIds(): string[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.localStorage.getItem(SWIPED_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+export function addSwipedBillId(billId: string) {
+  if (typeof window === 'undefined') return
+  const ids = getSwipedBillIds()
+  if (!ids.includes(billId)) {
+    window.localStorage.setItem(SWIPED_KEY, JSON.stringify([billId, ...ids]))
+  }
+}
+
+export function clearSwipedBillIds() {
+  if (typeof window === 'undefined') return
+  window.localStorage.removeItem(SWIPED_KEY)
+}

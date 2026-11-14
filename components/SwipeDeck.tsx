@@ -1,9 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { RotateCcw } from 'lucide-react'
 import type { Bill } from '@/lib/types'
 import { SwipeCard } from './SwipeCard'
+import { ClearedCelebration } from './ClearedCelebration'
+import { getSwipedBillIds, addSwipedBillId, clearSwipedBillIds } from '@/lib/storage'
 
 interface SwipeDeckProps {
   bills: Bill[]
@@ -14,8 +16,26 @@ interface SwipeDeckProps {
 export function SwipeDeck({ bills, onHelp, onPass }: SwipeDeckProps) {
   const [queue, setQueue] = useState<Bill[]>(bills)
   const [deckKey, setDeckKey] = useState(0)
+  const [celebrating, setCelebrating] = useState(false)
+  const [clearedBill, setClearedBill] = useState<Bill | null>(null)
+
+  const top = queue[0] ?? null
+  const topRemaining = top ? Math.max(0, Number(top.amount) - Number(top.amountPaid || 0)) : 0
+  const isCleared = !!top && topRemaining === 0
+
+  useEffect(() => {
+    if (isCleared && top && clearedBill?.id !== top.id) {
+      setClearedBill(top)
+      setCelebrating(true)
+    }
+    if (!isCleared && celebrating) {
+      setCelebrating(false)
+      setClearedBill(null)
+    }
+  }, [isCleared, top, celebrating, clearedBill])
 
   function handleSwipe(direction: 'left' | 'right', bill: Bill) {
+    addSwipedBillId(bill.id)
     setQueue((prev) => {
       const next = prev.filter((b) => b.id !== bill.id)
       return next
@@ -25,8 +45,14 @@ export function SwipeDeck({ bills, onHelp, onPass }: SwipeDeckProps) {
   }
 
   function restart() {
+    clearSwipedBillIds()
     setQueue(bills)
     setDeckKey((k) => k + 1)
+  }
+
+  function closeCelebration() {
+    setCelebrating(false)
+    setClearedBill(null)
   }
 
   if (queue.length === 0) {
@@ -45,15 +71,26 @@ export function SwipeDeck({ bills, onHelp, onPass }: SwipeDeckProps) {
     )
   }
 
-  const top = queue[0]
   const under1 = queue[1]
   const under2 = queue[2]
 
   return (
-    <div className="relative h-[620px] w-full max-w-[480px] mx-auto select-none">
-      {under2 && <SwipeCard key={`${under2.id}-${deckKey}`} bill={under2} onSwipe={handleSwipe} isTop={false} index={2} />}
-      {under1 && <SwipeCard key={`${under1.id}-${deckKey}`} bill={under1} onSwipe={handleSwipe} isTop={false} index={1} />}
-      {top && <SwipeCard key={`${top.id}-${deckKey}`} bill={top} onSwipe={handleSwipe} isTop index={0} />}
-    </div>
+    <>
+      <div className="relative h-[620px] w-full max-w-[480px] mx-auto select-none">
+        {under2 && <SwipeCard key={`${under2.id}-${deckKey}`} bill={under2} onSwipe={handleSwipe} isTop={false} index={2} />}
+        {under1 && <SwipeCard key={`${under1.id}-${deckKey}`} bill={under1} onSwipe={handleSwipe} isTop={false} index={1} />}
+        {top && <SwipeCard key={`${top.id}-${deckKey}`} bill={top} onSwipe={handleSwipe} isTop index={0} />}
+      </div>
+
+      {isCleared && (
+        <ClearedCelebration
+          open={celebrating}
+          title={top!.studentName}
+          amount={Number(top!.amountPaid || 0)}
+          currency={top!.currency}
+          onClose={closeCelebration}
+        />
+      )}
+    </>
   )
 }
