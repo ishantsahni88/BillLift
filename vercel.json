@@ -1,0 +1,23 @@
+{
+  "version": 3,
+  "builds": [
+    {
+      "src": "package.json#scripts build",
+      "use": "@vercel/next-build"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "/app/api/$1/route.ts"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/app/$1/page.tsx"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/app/$1/page.tsx"
+    }
+  ]
+}
