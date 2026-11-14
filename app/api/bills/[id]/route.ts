@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getBill, updateBill, deleteBill, recordPayment } from '@/lib/store'
+import { isAdminAuthed } from '@/lib/auth'
 
 interface RouteContext {
   params: { id: string }
@@ -17,7 +18,7 @@ export async function PATCH(req: Request, ctx: RouteContext) {
   const patch = await req.json().catch(() => null)
   if (!patch) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
 
-  // Special-case payment recording when amountPaid delta is requested
+  // Payment recording is public (anyone can donate)
   if (typeof patch.recordPayment === 'number') {
     const bill = await recordPayment(
       id,
@@ -30,6 +31,11 @@ export async function PATCH(req: Request, ctx: RouteContext) {
     return NextResponse.json({ bill })
   }
 
+  // Status changes / other admin mutations require auth
+  if (!isAdminAuthed()) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
   const updated = await updateBill(id, patch)
   if (!updated) return NextResponse.json({ error: 'Bill not found' }, { status: 404 })
   return NextResponse.json({ bill: updated })
@@ -37,6 +43,9 @@ export async function PATCH(req: Request, ctx: RouteContext) {
 
 export async function DELETE(req: Request, ctx: RouteContext) {
   const { id } = ctx.params
+  if (!isAdminAuthed()) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
   const ok = await deleteBill(id)
   if (!ok) return NextResponse.json({ error: 'Bill not found' }, { status: 404 })
   return NextResponse.json({ success: true })

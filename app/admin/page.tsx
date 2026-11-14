@@ -5,12 +5,11 @@ import { Check, X, Eye, Trash2, Search, ExternalLink, DollarSign, Clock, AlertTr
 import type { Bill } from '@/lib/types'
 import { formatMoney, progressPercent } from '@/lib/utils'
 
-const ADMIN_PASSWORD = 'soulreal200682'
-
 export default function AdminPage() {
   const [isAuthed, setIsAuthed] = useState(false)
   const [passInput, setPassInput] = useState('')
   const [passError, setPassError] = useState('')
+  const [checkingAuth, setCheckingAuth] = useState(true)
 
   const [bills, setBills] = useState<Bill[]>([])
   const [loading, setLoading] = useState(true)
@@ -21,27 +20,44 @@ export default function AdminPage() {
   const [showTest, setShowTest] = useState(false)
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && sessionStorage.getItem('admin_authed') === ADMIN_PASSWORD) {
-      setIsAuthed(true)
+    async function checkAuth() {
+      try {
+        const res = await fetch('/api/admin/auth')
+        const data = await res.json()
+        setIsAuthed(data.authenticated === true)
+      } catch {
+        setIsAuthed(false)
+      }
+      setCheckingAuth(false)
     }
+    checkAuth()
   }, [])
 
-  function handleLogin(e?: any) {
+  async function handleLogin(e?: any) {
     if (e) e.preventDefault()
-    if (passInput === ADMIN_PASSWORD) {
-      sessionStorage.setItem('admin_authed', ADMIN_PASSWORD)
-      setPassInput('')
-      setPassError('')
-      setIsAuthed(true)
-    } else {
-      setPassError('Wrong password')
-      setPassInput('')
+    setPassError('')
+    try {
+      const res = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: passInput }),
+      })
+      if (res.ok) {
+        setIsAuthed(true)
+        setPassInput('')
+      } else {
+        const data = await res.json()
+        setPassError(data.error || 'Wrong password')
+      }
+    } catch {
+      setPassError('Network error')
     }
   }
 
-  function handleLogout() {
-    sessionStorage.removeItem('admin_authed')
-    setPassInput('')
+  async function handleLogout() {
+    try {
+      await fetch('/api/admin/auth', { method: 'DELETE' })
+    } catch {}
     setIsAuthed(false)
   }
 
@@ -57,7 +73,7 @@ export default function AdminPage() {
     setLoading(false)
   }
 
-  useEffect(() => { if (isAuthed) fetchBills() }, [isAuthed])
+  useEffect(() => { if (isAuthed && !checkingAuth) fetchBills() }, [isAuthed, checkingAuth])
 
   const stats = useMemo(() => {
     const realBills = bills.filter((b) => !b.isTest)
@@ -112,6 +128,10 @@ export default function AdminPage() {
     if (!confirm(`Delete ALL ${stats.testCount} test bills permanently?`)) return
     await Promise.all(bills.filter((b) => b.isTest).map((b) => fetch(`/api/bills/${b.id}`, { method: 'DELETE' })))
     fetchBills()
+  }
+
+  if (checkingAuth) {
+    return <div className="min-h-screen bg-[#0a0f1e] flex items-center justify-center"><div className="text-slate-500">Checking auth...</div></div>
   }
 
   if (!isAuthed) {
