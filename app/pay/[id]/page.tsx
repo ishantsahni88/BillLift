@@ -1,12 +1,14 @@
 "use client"
 
 import { useState, useEffect } from 'react'
-import { ArrowLeft, Clock, Phone, CheckCircle, AlertTriangle, DollarSign, Share2 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ArrowLeft, Clock, Phone, CheckCircle, AlertTriangle, DollarSign, Share2, ExternalLink } from 'lucide-react'
 import { formatMoney, progressPercent, maskPhone, normalizeGhanaPhone } from '@/lib/utils'
 import { addContribution } from '@/lib/storage'
 import type { Bill } from '@/lib/types'
 
-export default function PayPage({ params }: { params: { id: string } }) {
+export default function PayPage({ params, searchParams }: { params: { id: string }; searchParams: Record<string, string> }) {
+  const router = useRouter()
   const { id } = params
   const [bill, setBill] = useState<Bill | null>(null)
   const [loading, setLoading] = useState(true)
@@ -17,6 +19,8 @@ export default function PayPage({ params }: { params: { id: string } }) {
   const [contributing, setContributing] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [stripeEnabled, setStripeEnabled] = useState(false)
+  const [checkoutUrl, setCheckoutUrl] = useState('')
 
   useEffect(() => {
     async function load() {
@@ -31,6 +35,17 @@ export default function PayPage({ params }: { params: { id: string } }) {
     load()
   }, [id])
 
+  useEffect(() => {
+    async function checkStripe() {
+      try {
+        const res = await fetch('/api/payments/checkout')
+        const data = await res.json()
+        if (data.stripeEnabled) setStripeEnabled(true)
+      } catch {}
+    }
+    checkStripe()
+  }, [])
+
   async function handleContribute() {
     if (!bill) return
     setError('')
@@ -43,7 +58,31 @@ export default function PayPage({ params }: { params: { id: string } }) {
       setError('Enter valid Ghana phone'); return
     }
     setContributing(true)
+
     try {
+      // Try Stripe checkout if configured
+      if (stripeEnabled) {
+        const checkoutRes = await fetch('/api/payments/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            billId: bill.id,
+            amount: amt,
+            payerName: payerName.trim() || null,
+            payerPhone: cleanPhone || null,
+            payerEmail: payerEmail.trim() || null,
+          }),
+        })
+        const checkoutData = await checkoutRes.json()
+        if (checkoutRes.ok && checkoutData.url) {
+          window.location.href = checkoutData.url
+          return
+        }
+        // Fall through to manual recording if checkout fails
+        setError(checkoutData.error || 'Checkout failed, trying manual...')
+      }
+
+      // Manual payment recording fallback
       const res = await fetch(`/api/bills/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -72,6 +111,35 @@ export default function PayPage({ params }: { params: { id: string } }) {
     } catch (err: any) { setError(err.message) }
     setContributing(false)
   }
+
+  // Handle Stripe redirect success — poll for updated bill amount
+  useEffect(() => {
+    const checkoutParam = searchParams?.checkout
+    if (checkoutParam === 'success') {
+      // Poll for up to 30 seconds to let webhook update amountPaid
+      let attempts = 0
+      const poll = setInterval(async () => {
+        attempts++
+        try {
+          const res = await fetch(`/api/bills/${id}`, { cache: 'no-store' })
+          const data = await res.json()
+          if (data.bill && Number(data.bill.amountPaid) > 0) {
+            setBill(data.bill)
+            setMessage('Payment received! Thank you for your contribution.')
+            clearInterval(poll)
+            router.replace(`/pay/${id}`, { scroll: false })
+          } else if (attempts > 30) {
+            clearInterval(poll)
+            setError('Payment recorded but bill not updated yet. Please refresh.')
+          }
+        } catch {}
+      }, 1000)
+      return () => clearInterval(poll)
+    }
+    if (checkoutParam === 'cancel') {
+      setError('Payment was canceled.')
+    }
+  }, [searchParams?.checkout, router, id])
 
   if (loading) {
     return <div className="min-h-screen bg-[#0a0f1e] text-white p-4"><div className="max-w-2xl mx-auto py-20 text-center text-slate-500">Loading bill...</div></div>
@@ -168,6 +236,9 @@ export default function PayPage({ params }: { params: { id: string } }) {
                 <button onClick={handleContribute} disabled={contributing || !amount || amount <= 0} className="w-full bg-amber-400 text-black font-black py-4 rounded-xl flex items-center justify-center gap-2 disabled:opacity-30 disabled:cursor-not-allowed">
                   <DollarSign className="w-5 h-5" />{contributing ? 'Processing...' : `Contribute ${amount > 0 ? formatMoney(amount, bill.currency) : ''}`}
                 </button>
+                {stripeEnabled && (
+                  <div className="text-[10px] text-slate-500 text-center flex items-center justify-center gap-1"><ExternalLink className="w-3 h-3" />Payments via Stripe</div>
+                )}
               </>
             )}
             <div className="flex gap-2">
