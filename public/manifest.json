@@ -1,0 +1,13 @@
+{
+  "name": "SwipeDebt",
+  "short_name": "SwipeDebt",
+  "description": "Clear verified Ghana bills together — swipe to help",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0f1e",
+  "theme_color": "#10B981",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
