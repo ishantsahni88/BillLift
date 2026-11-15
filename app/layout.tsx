@@ -3,10 +3,10 @@ import './globals.css'
 import { OnboardingOverlay } from '@/components/OnboardingOverlay'
 
 export const metadata: Metadata = {
-  title: 'Billionaire-Swipe',
-  description: 'Clear verified Ghana bills together — swipe to help.',
+  title: 'BillLift',
+  description: 'One bill. One helping hand.',
   manifest: '/manifest.json',
-  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'SwipeDebt' },
+  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'BillLift' },
   icons: { icon: '/icons/icon-192.png', apple: '/icons/icon-192.png' },
 }
 

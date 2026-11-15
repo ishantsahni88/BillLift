@@ -1,7 +1,7 @@
 import type { Bill } from '@/lib/types'
 
-export function formatMoney(amount: number, currency = 'GHS') {
-  return `${currency} ${Number(amount || 0).toLocaleString()}`
+export function formatMoney(amount: number, currency = 'CAD') {
+  return `$${currency} ${Number(amount || 0).toLocaleString()}`
 }
 
 export function remaining(bill: Bill) {
@@ -21,10 +21,13 @@ export function maskPhone(phone: string | null) {
   return `${p.slice(0, 6)}****`
 }
 
-export function normalizeGhanaPhone(input: string) {
+export function normalizeCanadaPhone(input: string) {
   if (!input) return ''
   let p = input.trim().replace(/\s+/g, '').replace(/^\+/, '')
-  if (p.startsWith('0')) p = '233' + p.slice(1)
-  if (!p.startsWith('233') && p.length === 9) p = '233' + p
+  // Strip leading 0 and prepend 1 (Canada/US domestic format)
+  if (p.startsWith('0')) p = '1' + p.slice(1)
+  // If 10 digits, prepend 1; if 11 digits starting with 1, keep as-is
+  if (p.length === 10) p = '1' + p
+  if (p.length === 11 && !p.startsWith('1')) p = '1' + p
   return p
 }

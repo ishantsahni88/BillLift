@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Clock, Phone, CheckCircle, AlertTriangle, DollarSign, Share2, ExternalLink } from 'lucide-react'
-import { formatMoney, progressPercent, maskPhone, normalizeGhanaPhone } from '@/lib/utils'
+import { formatMoney, progressPercent, maskPhone, normalizeCanadaPhone } from '@/lib/utils'
 import { addContribution } from '@/lib/storage'
 import type { Bill } from '@/lib/types'
 
@@ -53,9 +53,9 @@ export default function PayPage({ params, searchParams }: { params: { id: string
     if (!amt || amt <= 0) { setError('Enter amount to contribute'); return }
     const left = Math.max(0, Number(bill.amount) - Number(bill.amountPaid || 0))
     if (amt > left) { setError(`Amount exceeds remaining balance (${formatMoney(left, bill.currency)})`); return }
-    const cleanPhone = normalizeGhanaPhone(payerPhone)
-    if (cleanPhone && (cleanPhone.length < 12 || !cleanPhone.startsWith('233'))) {
-      setError('Enter valid Ghana phone'); return
+    const cleanPhone = normalizeCanadaPhone(payerPhone)
+    if (cleanPhone && (cleanPhone.length !== 11 || !cleanPhone.startsWith('1'))) {
+      setError('Enter valid Canada phone'); return
     }
     setContributing(true)
 
@@ -174,7 +174,7 @@ export default function PayPage({ params, searchParams }: { params: { id: string
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-slate-400">Total: {formatMoney(bill.amount, bill.currency)}</span>
-                <span className="text-amber-300 font-bold">{left === 0 ? 'Cleared!' : `${bill.currency} ${left.toLocaleString()} left`}</span>
+                <span className="text-amber-300 font-bold">{left === 0 ? 'Cleared!' : `$${bill.currency} ${left.toLocaleString()} left`}</span>
               </div>
               <div className="h-3 bg-black/40 rounded-full overflow-hidden">
                 <div className="h-full bg-emerald-400 transition-all" style={{ width: `${pct}%` }} />

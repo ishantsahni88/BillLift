@@ -1,5 +1,5 @@
 /**
- * Payment processing layer for SwipeDebt.
+ * Payment processing layer for BillLift.
  *
  * Configuration:
  * - Set STRIPE_SECRET_KEY and NEXT_PUBLIC_APP_URL in your env to enable
@@ -27,7 +27,7 @@ interface CheckoutParams {
 export async function createCheckoutSession({
   billId,
   amount,
-  currency = 'ghs',
+  currency = 'cad',
   payerName,
   payerEmail,
 }: CheckoutParams): Promise<string> {
@@ -41,7 +41,7 @@ export async function createCheckoutSession({
   body.set('payment_method_types[0]', 'card')
   body.set('line_items[0][price_data][currency]', currency.toLowerCase())
   body.set('line_items[0][price_data][unit_amount]', String(Math.round(amount * 100)))
-  body.set('line_items[0][price_data][product_data][name]', `SwipeDebt contribution`)
+  body.set('line_items[0][price_data][product_data][name]', `BillLift contribution`)
   body.set('line_items[0][quantity]', '1')
   body.set('success_url', `${appUrl}/pay/${billId}?checkout=success`)
   body.set('cancel_url', `${appUrl}/pay/${billId}?checkout=cancel`)

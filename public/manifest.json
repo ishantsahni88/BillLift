@@ -1,7 +1,7 @@
 {
-  "name": "SwipeDebt",
-  "short_name": "SwipeDebt",
-  "description": "Clear verified Ghana bills together — swipe to help",
+  "name": "BillLift",
+  "short_name": "BillLift",
+  "description": "One bill. One helping hand. Clear verified Canada bills together.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0f1e",

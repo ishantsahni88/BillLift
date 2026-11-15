@@ -4,13 +4,14 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Upload, X, AlertTriangle, CheckCircle, FileImage, Phone } from 'lucide-react'
 
-const BILL_TYPES = ['School fees', 'Rent', 'ECG / Electricity', 'Water Bill', 'Medical Bill', 'General Bill', 'Emergency', 'Other']
+const BILL_TYPES = ['School fees', 'Rent', 'Electricity / Power', 'Water Bill', 'Medical Bill', 'General Bill', 'Emergency', 'Miscellaneous', 'Phone bill']
 
-function normalizeGhanaPhone(input: string) {
+function normalizeCanadaPhone(input: string) {
   if (!input) return ''
   let p = input.trim().replace(/\s+/g, '').replace(/^\+/, '')
-  if (p.startsWith('0')) p = '233' + p.slice(1)
-  if (!p.startsWith('233') && p.length === 9) p = '233' + p
+  if (p.startsWith('0')) p = '1' + p.slice(1)
+  if (p.length === 10) p = '1' + p
+  if (p.length === 11 && !p.startsWith('1')) p = '1' + p
   return p
 }
 
@@ -22,7 +23,7 @@ export default function PostBillPage() {
   const [preview, setPreview] = useState<string>('')
   const [error, setError] = useState('')
   const [form, setForm] = useState({
-    country: 'Ghana - GHS (GH)',
+    country: 'Canada - CAD (CA)',
     bill_type: 'School fees',
     student_name: '',
     bill_id: '',
@@ -59,16 +60,16 @@ export default function PostBillPage() {
 
   async function handleSubmit() {
     setError('')
-    const cleanPhone = normalizeGhanaPhone(form.owner_phone)
+    const cleanPhone = normalizeCanadaPhone(form.owner_phone)
     if (!form.student_name.trim() || form.student_name.length < 2) { setError('Enter full name'); return }
     if (!form.bill_id.trim()) { setError('Enter Bill ID / Reference'); return }
     const amountNum = Number(form.amount)
-    if (!amountNum || amountNum < 1) { setError('Enter valid GHS amount - e.g. 100 not 10000'); return }
-    if (amountNum > 100000) { setError('Amount too high - max GHS 100k'); return }
+    if (!amountNum || amountNum < 1) { setError('Enter valid CAD amount - e.g. 100 not 10000'); return }
+    if (amountNum > 100000) { setError('Amount too high - max CAD 100k'); return }
     if (!form.school.trim()) { setError('Enter Biller / Landlord / School'); return }
     if (!form.description.trim() || form.description.length < 10) { setError('Explain story - min 10 chars'); return }
     if (!cleanPhone) { setError('Enter your phone number'); return }
-    if (cleanPhone.length < 12 || !cleanPhone.startsWith('233')) { setError('Enter valid Ghana phone'); return }
+    if (cleanPhone.length !== 11 || !cleanPhone.startsWith('1')) { setError('Enter valid Canada phone'); return }
     if (!evidenceUrl) { setError('Evidence REQUIRED - Upload a file'); return }
     setLoading(true)
     try {
@@ -93,8 +94,8 @@ export default function PostBillPage() {
     setLoading(false)
   }
 
-  const cleanPreviewPhone = normalizeGhanaPhone(form.owner_phone)
-  const isFormValid = form.student_name && form.bill_id && Number(form.amount) >= 1 && form.school && form.description.length >= 10 && cleanPreviewPhone.length >= 12 && evidenceUrl && !uploading
+  const cleanPreviewPhone = normalizeCanadaPhone(form.owner_phone)
+  const isFormValid = form.student_name && form.bill_id && Number(form.amount) >= 1 && form.school && form.description.length >= 10 && cleanPreviewPhone.length >= 11 && evidenceUrl && !uploading
 
   return (
     <div className="min-h-screen bg-[#0a0f1e] text-white p-4">
@@ -109,7 +110,7 @@ export default function PostBillPage() {
           <div>
             <label className="text-[11px] text-slate-400">Country / Currency</label>
             <select value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} className="w-full mt-1 bg-black/30 border border-white/10 rounded-xl px-3 py-3 text-sm">
-              <option>Ghana - GHS (GH)</option>
+              <option>Canada - CAD (CA)</option>
             </select>
           </div>
           <div>
@@ -124,20 +125,20 @@ export default function PostBillPage() {
           </div>
           <div>
             <label className="text-[11px] text-slate-400">Bill / Reference ID *</label>
-            <input value={form.bill_id} onChange={(e) => setForm({ ...form, bill_id: e.target.value })} placeholder="ECG meter no, rent ID, student ID" className="w-full mt-1 bg-black/30 border border-white/10 rounded-xl px-3 py-3 text-sm" />
+            <input value={form.bill_id} onChange={(e) => setForm({ ...form, bill_id: e.target.value })} placeholder="Electric meter no, rent ID, student ID" className="w-full mt-1 bg-black/30 border border-white/10 rounded-xl px-3 py-3 text-sm" />
           </div>
           <div>
-            <label className="text-[11px] text-slate-400">Amount in GHS *</label>
-            <input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="GH₵ e.g. 100" min={1} className="w-full mt-1 bg-black/30 border border-white/10 rounded-xl px-3 py-3 text-sm" />
+            <label className="text-[11px] text-slate-400">Amount in CAD *</label>
+            <input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="$CAD e.g. 100" min={1} className="w-full mt-1 bg-black/30 border border-white/10 rounded-xl px-3 py-3 text-sm" />
           </div>
           <div>
             <label className="text-[11px] text-slate-400">Biller / Landlord / School *</label>
-            <input value={form.school} onChange={(e) => setForm({ ...form, school: e.target.value })} placeholder="ECG, Landlord, KNUST..." className="w-full mt-1 bg-black/30 border border-white/10 rounded-xl px-3 py-3 text-sm" />
+            <input value={form.school} onChange={(e) => setForm({ ...form, school: e.target.value })} placeholder="Hydro, Landlord, UBC..." className="w-full mt-1 bg-black/30 border border-white/10 rounded-xl px-3 py-3 text-sm" />
           </div>
           <div>
             <label className="text-[11px] text-slate-400 flex items-center gap-1"><Phone className="w-3 h-3" />Your Phone (Owner) * - donors/admin can contact you</label>
-            <input value={form.owner_phone} onChange={(e) => setForm({ ...form, owner_phone: e.target.value })} placeholder="0551234567 or 233551234567" className="w-full mt-1 bg-black/30 border border-white/10 rounded-xl px-3 py-3 text-sm" />
-            <p className="text-[10px] text-slate-500 mt-1">{cleanPreviewPhone ? `Saved as ${cleanPreviewPhone} ✓ ${cleanPreviewPhone.length >= 12 ? 'Valid' : 'Invalid'}` : 'Enter Ghana number - will be verified by admin, hidden from public until approved'}</p>
+            <input value={form.owner_phone} onChange={(e) => setForm({ ...form, owner_phone: e.target.value })} placeholder="4165551234 or 14165551234" className="w-full mt-1 bg-black/30 border border-white/10 rounded-xl px-3 py-3 text-sm" />
+            <p className="text-[10px] text-slate-500 mt-1">{cleanPreviewPhone ? `Saved as ${cleanPreviewPhone} ✓ ${cleanPreviewPhone.length >= 11 ? 'Valid' : 'Invalid'}` : 'Enter Canada number - will be verified by admin, hidden from public until approved'}</p>
           </div>
           <div>
             <label className="text-[11px] text-slate-400">Your Email (for notifications)</label>

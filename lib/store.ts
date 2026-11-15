@@ -1,17 +1,18 @@
-import { Pool } from '@neondatabase/serverless'
+import { neon } from '@neondatabase/serverless'
 import type { Bill, BillInput, BillStatus } from '@/lib/types'
 
 const DATABASE_URL = process.env.DATABASE_URL
 
-let sql: any
+// `sql` is Neon's tagged-template query function (HTTP driver).
+// Do NOT bind Pool.query here — it cannot be used as a tagged template and
+// silently throws inside try/catch, returning empty results.
+let sql: any = null
 let useDb = false
 
 // Initialize database connection if DATABASE_URL is available
 if (DATABASE_URL) {
   try {
-    const pool = new Pool({ connectionString: DATABASE_URL })
-    // Test connection
-    sql = pool.query.bind(pool)
+    sql = neon(DATABASE_URL)
     useDb = true
   } catch {
     // Fall back to file-based storage if DB unavailable
@@ -28,7 +29,7 @@ export interface DBBill extends Bill {
 export async function readBillsDb(): Promise<DBBill[]> {
   if (!useDb) return []
   try {
-    const { rows } = await sql`SELECT * FROM bills ORDER BY created_at DESC`
+    const rows = await sql`SELECT * FROM bills ORDER BY created_at DESC`
     return rows as DBBill[]
   } catch {
     return []
@@ -66,7 +67,7 @@ export async function writeBillsDb(bills: DBBill[]): Promise<void> {
 }
 
 export async function newBillDb(input: BillInput): Promise<DBBill> {
-  const billId = `GH-${Date.now().toString().slice(-6)}`
+  const billId = `CA-${Date.now().toString().slice(-6)}`
   const bill: DBBill = {
     id: `bill-${billId}`,
     billId,
@@ -76,8 +77,8 @@ export async function newBillDb(input: BillInput): Promise<DBBill> {
     amountPaid: 0,
     school: input.school,
     description: input.description,
-    country: 'GH',
-    currency: 'GHS',
+    country: 'CA',
+    currency: 'CAD',
     status: 'pending',
     createdAt: new Date().toISOString(),
     evidenceUrl: input.evidenceUrl ?? null,
@@ -140,15 +141,8 @@ export async function updateBillDb(id: string, patch: Partial<Bill>): Promise<DB
 
     if (updates.length === 0) return null
 
-    values.push(id)
-
-    const { rows } = await sql`
-      UPDATE bills
-      SET ${updates.join(', ')}
-      WHERE id = $${valIdx}
-      RETURNING *
-    ` as { rows: DBBill[] }
-
+    const text = `UPDATE bills SET ${updates.join(', ')} WHERE id = $${valIdx}`
+    const rows = await sql.query(text, values)
     return rows[0] ?? null
   } catch {
     return null
@@ -168,7 +162,7 @@ export async function deleteBillDb(id: string): Promise<boolean> {
 export async function getApprovedBillsDb(): Promise<DBBill[]> {
   if (!useDb) return []
   try {
-    const { rows } = await sql`SELECT * FROM bills WHERE status = 'approved' AND is_test = false ORDER BY created_at DESC`
+    const rows = await sql`SELECT * FROM bills WHERE status = 'approved' AND is_test = false ORDER BY created_at DESC`
     return rows as DBBill[]
   } catch {
     return []
@@ -178,7 +172,7 @@ export async function getApprovedBillsDb(): Promise<DBBill[]> {
 export async function getBillDb(id: string): Promise<DBBill | null> {
   if (!useDb) return null
   try {
-    const { rows } = await sql`SELECT * FROM bills WHERE id = ${id}`
+    const rows = await sql`SELECT * FROM bills WHERE id = ${id}`
     return rows[0] ?? null
   } catch {
     return null
@@ -194,7 +188,7 @@ export async function recordPaymentDb(
 ): Promise<DBBill | null> {
   if (!useDb) return null
   try {
-    const { rows } = await sql`
+    const rows = await sql`
       UPDATE bills
       SET amount_paid = amount_paid + ${amount},
           payer_name = COALESCE(${payerName}, payer_name),
@@ -205,8 +199,7 @@ export async function recordPaymentDb(
           status = CASE WHEN amount_paid + ${amount} >= amount THEN 'paid' ELSE status END
       WHERE id = ${id}
       RETURNING *
-    ` as { rows: DBBill[] }
-
+    `
     return rows[0] ?? null
   } catch {
     return null
@@ -216,7 +209,7 @@ export async function recordPaymentDb(
 export async function getBillByIdDb(id: string): Promise<DBBill | null> {
   if (!useDb) return null
   try {
-    const { rows } = await sql`SELECT * FROM bills WHERE bill_id = ${id}`
+    const rows = await sql`SELECT * FROM bills WHERE bill_id = ${id}`
     return rows[0] ?? null
   } catch {
     return null
@@ -304,7 +297,7 @@ export async function writeBills(bills: Bill[]): Promise<void> {
       createdAt: b.createdAt,
       evidenceUrl: b.evidenceUrl,
       ownerPhone: b.ownerPhone,
-      ownerEmail: b.ownerEmail ?? null,
+      ownerEmail: b.ownerEmail,
       isTest: b.isTest,
       payerName: b.payerName,
       payerPhone: b.payerPhone,
@@ -318,7 +311,7 @@ export async function writeBills(bills: Bill[]): Promise<void> {
 }
 
 export function newBill(input: BillInput): Bill {
-  const billId = `GH-${Date.now().toString().slice(-6)}`
+  const billId = `CA-${Date.now().toString().slice(-6)}`
   return {
     id: `bill-${billId}`,
     billId,
@@ -328,8 +321,8 @@ export function newBill(input: BillInput): Bill {
     amountPaid: 0,
     school: input.school,
     description: input.description,
-    country: 'GH',
-    currency: 'GHS',
+    country: 'CA',
+    currency: 'CAD',
     status: 'pending',
     createdAt: new Date().toISOString(),
     evidenceUrl: input.evidenceUrl ?? null,

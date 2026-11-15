@@ -13,3 +13,8 @@ yarn-error.log*
 *.log
 .data/
 public/uploads/evidence/
+
+.vercel
+.env*
+Vercel Recovery codes.png
+vercel-recovery-codes-*.txt

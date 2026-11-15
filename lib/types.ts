@@ -3,11 +3,13 @@ export type BillStatus = 'pending' | 'approved' | 'paid' | 'rejected'
 export const BILL_CATEGORIES = [
   'School fees',
   'Rent',
-  'ECG / Electricity',
+  'Electricity / Power',
   'Water Bill',
   'Medical Bill',
   'General Bill',
   'Emergency',
+  'Miscellaneous',
+  'Phone bill',
 ] as const
 
 export type BillCategory = (typeof BILL_CATEGORIES)[number]

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**SwipeDebt** — a swipe-based Ghana bill-clearing web app modeled after Tinder's UX. Users post bills (school fees, electricity, rent, medical, etc.) with evidence; donors swipe right to help or left to pass. Admins verify/approve bills. Contributions tracked via localStorage; bills persisted as JSON in `.data/`.
+**BillLift** — a swipe-based Ghana bill-clearing web app modeled after Tinder's UX. Users post bills (school fees, electricity, rent, medical, etc.) with evidence; donors swipe right to help or left to pass. Admins verify/approve bills. Contributions tracked via localStorage; bills persisted in Neon PostgreSQL (`.data/bills.json` is the local dev fallback).
 
 ## Tech Stack
 
@@ -52,7 +52,7 @@ lib/
   store.ts         # Server-side JSON file operations (read/write/update/delete bills)
   storage.ts       # localStorage helpers (contributions, swiped bill ids)
   types.ts         # Bill, BillInput, BillStatus types
-  utils.ts         # formatMoney, progressPercent, maskPhone, normalizeGhanaPhone
+  utils.ts         # formatMoney, progressPercent, maskPhone, normalizeCanadaPhone
 .data/bills.json   # Seed data: bills persisted as JSON (gitignored)
 public/
   manifest.json    # PWA manifest

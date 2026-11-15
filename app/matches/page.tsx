@@ -43,7 +43,7 @@ export default function MatchesPage() {
           <div className="mb-6 bg-[#141e33] rounded-xl border border-white/10 p-4 flex items-center justify-between">
             <div>
               <div className="text-[11px] text-slate-400">Total contributed</div>
-              <div className="text-xl font-bold text-emerald-300">GHS {totalContributed.toLocaleString()}</div>
+              <div className="text-xl font-bold text-emerald-300">$CAD {totalContributed.toLocaleString()}</div>
             </div>
             <button
               onClick={() => { if (confirm('Clear your contribution history?')) { clearContributions(); setContributions([]); setBills([]) } }}

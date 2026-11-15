@@ -1,5 +1,5 @@
 /**
- * Notification layer for SwipeDebt.
+ * Notification layer for BillLift.
  *
  * Configuration:
  * - Set RESEND_API_KEY and NEXT_PUBLIC_APP_URL to enable email notifications.
@@ -30,7 +30,7 @@ export async function sendEmail({ to, subject, html }: EmailPayload): Promise<{ 
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: 'SwipeDebt <notifications@swipedebt.vercel.app>',
+      from: 'BillLift <notifications@billlift.vercel.app>',
       to,
       subject,
       html,
@@ -88,7 +88,7 @@ export async function notifyBillStatusChanged(
 
   const result = await sendEmail({
     to: ownerEmail,
-    subject: `Your SwipeDebt bill (${billId}) ${status}`,
+    subject: `Your BillLift bill (${billId}) ${status}`,
     html: `
       <h2>Update on your bill</h2>
       <p>Hello ${studentName},</p>

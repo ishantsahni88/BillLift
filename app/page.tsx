@@ -9,7 +9,7 @@ import { formatMoney, progressPercent, maskPhone } from '@/lib/utils'
 import { SwipeDeck } from '@/components/SwipeDeck'
 import { getSwipedBillIds } from '@/lib/storage'
 
-const BILL_TYPES = ['All', 'School fees', 'Rent', 'ECG / Electricity', 'Water Bill', 'Medical Bill', 'General Bill', 'Emergency']
+const BILL_TYPES = ['All', 'School fees', 'Rent', 'Electricity / Power', 'Water Bill', 'Medical Bill', 'General Bill', 'Emergency', 'Miscellaneous', 'Phone bill']
 
 export default function HomePage() {
   const router = useRouter()
@@ -59,10 +59,10 @@ export default function HomePage() {
         <div className="max-w-6xl mx-auto flex justify-between items-center gap-4 flex-wrap">
           <div>
             <Link href="/" className="flex items-center gap-2">
-              <h1 className="text-xl font-black">SwipeDebt</h1>
-              <span className="text-amber-400 text-sm font-black">Clear Bills Together</span>
+              <h1 className="text-xl font-black">BillLift</h1>
+              <span className="text-amber-400 text-sm font-black">One bill. One helping hand.</span>
             </Link>
-            <p className="text-[11px] text-slate-400">Only verified approved bills • Evidence checked • Ghana GHS</p>
+            <p className="text-[11px] text-slate-400">Only verified approved bills • Evidence checked • Canada CAD</p>
           </div>
           <div className="flex gap-2 items-center">
             <div className="flex bg-[#141e33] border border-white/10 rounded-full p-1">
@@ -90,7 +90,7 @@ export default function HomePage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search bills, name, school, ECG..."
+              placeholder="Search bills, name, school, power..."
               className="w-full bg-[#141e33] border border-white/10 rounded-full pl-9 pr-3 py-2.5 text-sm"
             />
           </div>
@@ -192,7 +192,7 @@ export default function HomePage() {
       </div>
 
       <div className="text-center text-[11px] text-slate-600 py-10">
-        SwipeDebt • Evidence verified • Test bills hidden • {filtered.length} approved bills
+        BillLift • Evidence verified • Test bills hidden • {filtered.length} approved bills
       </div>
     </main>
   )

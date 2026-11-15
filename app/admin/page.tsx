@@ -144,7 +144,7 @@ export default function AdminPage() {
           <form onSubmit={handleLogin} className="bg-[#141e33] border border-white/10 rounded-[20px] p-8 w-full space-y-4">
             <div className="w-12 h-12 bg-amber-400 rounded-full flex items-center justify-center mx-auto"><Lock className="w-6 h-6 text-black" /></div>
             <h1 className="text-center font-black text-xl text-white">Admin Login</h1>
-            <p className="text-center text-xs text-slate-400">Enter password to access SwipeDebt Admin</p>
+            <p className="text-center text-xs text-slate-400">Enter password to access BillLift Admin</p>
             <input type="password" value={passInput} onChange={(e) => setPassInput(e.target.value)} placeholder="Password" className="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-sm text-white" />
             {passError && <div className="text-xs text-rose-400 text-center">{passError}</div>}
             <button type="submit" className="w-full bg-amber-400 text-black font-black py-3 rounded-xl">Unlock Admin</button>
@@ -160,7 +160,7 @@ export default function AdminPage() {
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex justify-between items-center flex-wrap gap-2">
           <h1 className="text-2xl font-black flex items-center gap-2">
-            Admin — SwipeDebt
+            Admin — BillLift
             <span className="text-[11px] font-normal text-slate-400">({stats.allCount} total • {stats.testCount} test hidden)</span>
           </h1>
           <div className="flex gap-2 items-center flex-wrap">
@@ -177,11 +177,11 @@ export default function AdminPage() {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-          <div className="bg-[#141e33] rounded-xl p-3 border border-white/10"><div className="text-[11px] text-slate-400">Real Bills</div><div className="text-xl font-bold">{stats.total}</div><div className="text-[10px] text-slate-500">{formatMoney(stats.totalAmount, 'GHS')} total</div></div>
+          <div className="bg-[#141e33] rounded-xl p-3 border border-white/10"><div className="text-[11px] text-slate-400">Real Bills</div><div className="text-xl font-bold">{stats.total}</div><div className="text-[10px] text-slate-500">{formatMoney(stats.totalAmount, 'CAD')} total</div></div>
           <div className="bg-amber-500/10 rounded-xl p-3 border border-amber-500/20"><div className="text-[11px] text-amber-300 flex items-center gap-1"><Clock className="w-3 h-3" />Pending</div><div className="text-xl font-bold">{stats.pending}</div></div>
           <div className="bg-emerald-500/10 rounded-xl p-3 border border-emerald-500/20"><div className="text-[11px] text-emerald-300">Approved</div><div className="text-xl font-bold">{stats.approved}</div></div>
-          <div className="bg-blue-500/10 rounded-xl p-3 border border-blue-500/20"><div className="text-[11px] text-blue-300 flex items-center gap-1"><DollarSign className="w-3 h-3" />Cleared</div><div className="text-xl font-bold">{stats.paid}</div><div className="text-[10px] text-slate-500">{formatMoney(stats.totalPaid, 'GHS')} paid</div></div>
-          <div className="bg-[#141e33] rounded-xl p-3 border border-white/10"><div className="text-[11px] text-slate-400">Remaining</div><div className="text-xl font-bold">{formatMoney(stats.totalAmount - stats.totalPaid, 'GHS')}</div></div>
+          <div className="bg-blue-500/10 rounded-xl p-3 border border-blue-500/20"><div className="text-[11px] text-blue-300 flex items-center gap-1"><DollarSign className="w-3 h-3" />Cleared</div><div className="text-xl font-bold">{stats.paid}</div><div className="text-[10px] text-slate-500">{formatMoney(stats.totalPaid, 'CAD')} paid</div></div>
+          <div className="bg-[#141e33] rounded-xl p-3 border border-white/10"><div className="text-[11px] text-slate-400">Remaining</div><div className="text-xl font-bold">{formatMoney(stats.totalAmount - stats.totalPaid, 'CAD')}</div></div>
           <div className="bg-amber-500/5 rounded-xl p-3 border border-amber-500/20"><div className="text-[11px] text-amber-300 flex items-center gap-1"><FlaskConical className="w-3 h-3" />Test Bills</div><div className="text-xl font-bold">{stats.testCount}</div><div className="text-[10px] text-slate-500">hidden from home</div></div>
         </div>
 
