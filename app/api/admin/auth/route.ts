@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'soulreal200682'
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD
 
 export async function POST(req: Request) {
+  if (!ADMIN_PASSWORD) {
+    return NextResponse.json({ error: 'Server not configured' }, { status: 500 })
+  }
   const body = await req.json().catch(() => null)
   if (!body?.password) {
     return NextResponse.json({ error: 'Password required' }, { status: 400 })

@@ -4,9 +4,10 @@
 
 @layer base {
   html {
-    @apply bg-primary text-white;
+    @apply bg-background text-slate-900;
   }
   body {
     @apply antialiased;
   }
 }
+

@@ -14,6 +14,17 @@ export const BILL_CATEGORIES = [
 
 export type BillCategory = (typeof BILL_CATEGORIES)[number]
 
+export interface BillOcrResult {
+  text: string
+  confidence: number
+  extracted: {
+    studentName?: string
+    amount?: number
+    billType?: string
+    date?: string
+  }
+}
+
 export interface Bill {
   id: string
   billId: string
@@ -28,6 +39,7 @@ export interface Bill {
   status: BillStatus
   createdAt: string
   evidenceUrl: string | null
+  evidenceOcr: BillOcrResult | null
   ownerPhone: string | null
   ownerEmail: string | null
   isTest: boolean
@@ -48,4 +60,5 @@ export interface BillInput {
   ownerPhone: string | null
   ownerEmail: string | null
   evidenceUrl: string | null
+  evidenceOcr: BillOcrResult | null
 }

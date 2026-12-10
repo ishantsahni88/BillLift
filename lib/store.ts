@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless'
-import type { Bill, BillInput, BillStatus } from '@/lib/types'
+import type { Bill, BillInput, BillStatus, BillOcrResult } from '@/lib/types'
 
 const DATABASE_URL = process.env.DATABASE_URL
 
@@ -19,18 +19,34 @@ if (DATABASE_URL) {
   }
 }
 
+// Normalize DB rows: Neon returns snake_case keys (student_name, bill_type)
+// but the app expects camelCase (studentName, billType). Convert once here
+// so all the existing mapping code continues to work unchanged.
+function toCamelCase(str: string): string {
+  return str.replace(/_([a-z])/g, (_m, letter) => letter.toUpperCase())
+}
+
+function normalizeDbRow(row: any): any {
+  const result: any = {}
+  for (const [key, value] of Object.entries(row)) {
+    result[toCamelCase(key)] = value
+  }
+  return result
+}
+
 // --- Database (Postgres/Neon) ---
 
 export interface DBBill extends Bill {
   id: string
   ownerEmail: string | null
+  evidenceOcr: BillOcrResult | null
 }
 
 export async function readBillsDb(): Promise<DBBill[]> {
   if (!useDb) return []
   try {
     const rows = await sql`SELECT * FROM bills ORDER BY created_at DESC`
-    return rows as DBBill[]
+    return rows.map(normalizeDbRow) as DBBill[]
   } catch {
     return []
   }
@@ -41,8 +57,8 @@ export async function writeBillsDb(bills: DBBill[]): Promise<void> {
   try {
     for (const bill of bills) {
       await sql`
-        INSERT INTO bills (id, bill_id, student_name, bill_type, amount, amount_paid, school, description, country, currency, status, created_at, evidence_url, owner_phone, is_test, payer_name, payer_phone, payer_email, last_payment_amount, last_payment_at)
-        VALUES (${bill.id}, ${bill.billId}, ${bill.studentName}, ${bill.billType}, ${bill.amount}, ${bill.amountPaid}, ${bill.school}, ${bill.description}, ${bill.country}, ${bill.currency}, ${bill.status}, ${bill.createdAt}, ${bill.evidenceUrl}, ${bill.ownerPhone}, ${bill.isTest}, ${bill.payerName}, ${bill.payerPhone}, ${bill.payerEmail}, ${bill.lastPaymentAmount}, ${bill.lastPaymentAt})
+        INSERT INTO bills (id, bill_id, student_name, bill_type, amount, amount_paid, school, description, country, currency, status, created_at, evidence_url, evidence_ocr, owner_phone, is_test, payer_name, payer_phone, payer_email, last_payment_amount, last_payment_at)
+        VALUES (${bill.id}, ${bill.billId}, ${bill.studentName}, ${bill.billType}, ${bill.amount}, ${bill.amountPaid}, ${bill.school}, ${bill.description}, ${bill.country}, ${bill.currency}, ${bill.status}, ${bill.createdAt}, ${bill.evidenceUrl}, ${bill.evidenceOcr ?? null}, ${bill.ownerPhone}, ${bill.isTest}, ${bill.payerName}, ${bill.payerPhone}, ${bill.payerEmail}, ${bill.lastPaymentAmount}, ${bill.lastPaymentAt})
         ON CONFLICT (id) DO UPDATE SET
           student_name = EXCLUDED.student_name,
           bill_type = EXCLUDED.bill_type,
@@ -54,6 +70,7 @@ export async function writeBillsDb(bills: DBBill[]): Promise<void> {
           currency = EXCLUDED.currency,
           status = EXCLUDED.status,
           evidence_url = EXCLUDED.evidence_url,
+          evidence_ocr = EXCLUDED.evidence_ocr,
           owner_phone = EXCLUDED.owner_phone,
           is_test = EXCLUDED.is_test,
           payer_name = EXCLUDED.payer_name,
@@ -82,6 +99,7 @@ export async function newBillDb(input: BillInput): Promise<DBBill> {
     status: 'pending',
     createdAt: new Date().toISOString(),
     evidenceUrl: input.evidenceUrl ?? null,
+    evidenceOcr: input.evidenceOcr ?? null,
     ownerPhone: input.ownerPhone ?? null,
     ownerEmail: input.ownerEmail ?? null,
     isTest: false,
@@ -94,8 +112,8 @@ export async function newBillDb(input: BillInput): Promise<DBBill> {
 
   if (useDb) {
     await sql`
-      INSERT INTO bills (id, bill_id, student_name, bill_type, amount, amount_paid, school, description, country, currency, status, created_at, evidence_url, owner_phone, is_test, payer_name, payer_phone, payer_email, last_payment_amount, last_payment_at)
-      VALUES (${bill.id}, ${bill.billId}, ${bill.studentName}, ${bill.billType}, ${bill.amount}, ${bill.amountPaid}, ${bill.school}, ${bill.description}, ${bill.country}, ${bill.currency}, ${bill.status}, ${bill.createdAt}, ${bill.evidenceUrl}, ${bill.ownerPhone}, ${bill.isTest}, ${bill.payerName}, ${bill.payerPhone}, ${bill.payerEmail}, ${bill.lastPaymentAmount}, ${bill.lastPaymentAt})
+      INSERT INTO bills (id, bill_id, student_name, bill_type, amount, amount_paid, school, description, country, currency, status, created_at, evidence_url, evidence_ocr, owner_phone, is_test, payer_name, payer_phone, payer_email, last_payment_amount, last_payment_at)
+      VALUES (${bill.id}, ${bill.billId}, ${bill.studentName}, ${bill.billType}, ${bill.amount}, ${bill.amountPaid}, ${bill.school}, ${bill.description}, ${bill.country}, ${bill.currency}, ${bill.status}, ${bill.createdAt}, ${bill.evidenceUrl}, ${bill.evidenceOcr ?? 'null'}, ${bill.ownerPhone}, ${bill.isTest}, ${bill.payerName}, ${bill.payerPhone}, ${bill.payerEmail}, ${bill.lastPaymentAmount}, ${bill.lastPaymentAt})
       ON CONFLICT (id) DO NOTHING
     `
   }
@@ -130,6 +148,18 @@ export async function updateBillDb(id: string, patch: Partial<Bill>): Promise<DB
       updates.push(`payer_email = $${valIdx++}`)
       values.push(patch.payerEmail)
     }
+    if (patch.studentName !== undefined) {
+      updates.push(`student_name = $${valIdx++}`)
+      values.push(patch.studentName)
+    }
+    if (patch.amount !== undefined) {
+      updates.push(`amount = $${valIdx++}`)
+      values.push(Number(patch.amount))
+    }
+    if (patch.evidenceOcr !== undefined) {
+      updates.push(`evidence_ocr = $${valIdx++}`)
+      values.push(patch.evidenceOcr)
+    }
     if (patch.lastPaymentAmount !== undefined) {
       updates.push(`last_payment_amount = $${valIdx++}`)
       values.push(patch.lastPaymentAmount)
@@ -162,8 +192,9 @@ export async function deleteBillDb(id: string): Promise<boolean> {
 export async function getApprovedBillsDb(): Promise<DBBill[]> {
   if (!useDb) return []
   try {
-    const rows = await sql`SELECT * FROM bills WHERE status = 'approved' AND is_test = false ORDER BY created_at DESC`
-    return rows as DBBill[]
+    const rows =
+      await sql`SELECT * FROM bills WHERE status = 'approved' AND is_test = false ORDER BY created_at DESC`
+    return rows.map(normalizeDbRow) as DBBill[]
   } catch {
     return []
   }
@@ -173,7 +204,8 @@ export async function getBillDb(id: string): Promise<DBBill | null> {
   if (!useDb) return null
   try {
     const rows = await sql`SELECT * FROM bills WHERE id = ${id}`
-    return rows[0] ?? null
+    const row = rows[0]
+    return row ? normalizeDbRow(row) : null
   } catch {
     return null
   }
@@ -184,7 +216,7 @@ export async function recordPaymentDb(
   amount: number,
   payerName?: string | null,
   payerPhone?: string | null,
-  payerEmail?: string | null,
+  payerEmail?: string | null
 ): Promise<DBBill | null> {
   if (!useDb) return null
   try {
@@ -200,7 +232,8 @@ export async function recordPaymentDb(
       WHERE id = ${id}
       RETURNING *
     `
-    return rows[0] ?? null
+    const row = rows[0]
+    return row ? normalizeDbRow(row) : null
   } catch {
     return null
   }
@@ -210,7 +243,8 @@ export async function getBillByIdDb(id: string): Promise<DBBill | null> {
   if (!useDb) return null
   try {
     const rows = await sql`SELECT * FROM bills WHERE bill_id = ${id}`
-    return rows[0] ?? null
+    const row = rows[0]
+    return row ? normalizeDbRow(row) : null
   } catch {
     return null
   }
@@ -267,6 +301,7 @@ export async function readBills(): Promise<Bill[]> {
       status: b.status as BillStatus,
       createdAt: b.createdAt,
       evidenceUrl: b.evidenceUrl,
+      evidenceOcr: b.evidenceOcr ?? null,
       ownerPhone: b.ownerPhone,
       ownerEmail: b.ownerEmail ?? null,
       isTest: b.isTest,
@@ -282,29 +317,32 @@ export async function readBills(): Promise<Bill[]> {
 
 export async function writeBills(bills: Bill[]): Promise<void> {
   if (useDb) {
-    await writeBillsDb(bills.map(b => ({
-      id: b.id,
-      billId: b.billId,
-      studentName: b.studentName,
-      billType: b.billType,
-      amount: b.amount,
-      amountPaid: b.amountPaid,
-      school: b.school,
-      description: b.description,
-      country: b.country,
-      currency: b.currency,
-      status: b.status,
-      createdAt: b.createdAt,
-      evidenceUrl: b.evidenceUrl,
-      ownerPhone: b.ownerPhone,
-      ownerEmail: b.ownerEmail,
-      isTest: b.isTest,
-      payerName: b.payerName,
-      payerPhone: b.payerPhone,
-      payerEmail: b.payerEmail,
-      lastPaymentAmount: b.lastPaymentAmount,
-      lastPaymentAt: b.lastPaymentAt,
-    })))
+    await writeBillsDb(
+      bills.map(b => ({
+        id: b.id,
+        billId: b.billId,
+        studentName: b.studentName,
+        billType: b.billType,
+        amount: b.amount,
+        amountPaid: b.amountPaid,
+        school: b.school,
+        description: b.description,
+        country: b.country,
+        currency: b.currency,
+        status: b.status,
+        createdAt: b.createdAt,
+        evidenceUrl: b.evidenceUrl,
+        evidenceOcr: b.evidenceOcr ?? null,
+        ownerPhone: b.ownerPhone,
+        ownerEmail: b.ownerEmail,
+        isTest: b.isTest,
+        payerName: b.payerName,
+        payerPhone: b.payerPhone,
+        payerEmail: b.payerEmail,
+        lastPaymentAmount: b.lastPaymentAmount,
+        lastPaymentAt: b.lastPaymentAt,
+      }))
+    )
   } else {
     writeJson(BILLS_FILE, bills)
   }
@@ -326,6 +364,7 @@ export function newBill(input: BillInput): Bill {
     status: 'pending',
     createdAt: new Date().toISOString(),
     evidenceUrl: input.evidenceUrl ?? null,
+    evidenceOcr: null,
     ownerPhone: input.ownerPhone ?? null,
     ownerEmail: input.ownerEmail ?? null,
     isTest: false,
@@ -351,7 +390,7 @@ export async function updateBill(id: string, patch: Partial<Bill>): Promise<Bill
     if (updated) {
       // Sync to JSON fallback too
       const bills = await readBills()
-      const idx = bills.findIndex((b) => b.id === id)
+      const idx = bills.findIndex(b => b.id === id)
       if (idx !== -1) {
         bills[idx] = { ...bills[idx], ...updated }
         await writeBills(bills)
@@ -360,7 +399,7 @@ export async function updateBill(id: string, patch: Partial<Bill>): Promise<Bill
     return updated
   }
   const bills = await readBills()
-  const idx = bills.findIndex((b) => b.id === id)
+  const idx = bills.findIndex(b => b.id === id)
   if (idx === -1) return null
   bills[idx] = { ...bills[idx], ...patch }
   await writeBills(bills)
@@ -373,7 +412,7 @@ export async function deleteBill(id: string): Promise<boolean> {
   }
   const bills = await readBills()
   const len = bills.length
-  const filtered = bills.filter((b) => b.id !== id)
+  const filtered = bills.filter(b => b.id !== id)
   if (filtered.length === len) return false
   await writeBills(filtered)
   return true
@@ -396,6 +435,7 @@ export async function getApprovedBills(): Promise<Bill[]> {
       status: b.status as BillStatus,
       createdAt: b.createdAt,
       evidenceUrl: b.evidenceUrl,
+      evidenceOcr: b.evidenceOcr ?? null,
       ownerPhone: b.ownerPhone,
       ownerEmail: b.ownerEmail ?? null,
       isTest: b.isTest,
@@ -407,7 +447,7 @@ export async function getApprovedBills(): Promise<Bill[]> {
     }))
   }
   const bills = await readBills()
-  return bills.filter((b) => b.status === 'approved' && !b.isTest)
+  return bills.filter(b => b.status === 'approved' && !b.isTest)
 }
 
 export async function getBill(id: string): Promise<Bill | null> {
@@ -428,6 +468,7 @@ export async function getBill(id: string): Promise<Bill | null> {
         status: dbBill.status as BillStatus,
         createdAt: dbBill.createdAt,
         evidenceUrl: dbBill.evidenceUrl,
+        evidenceOcr: dbBill.evidenceOcr ?? null,
         ownerPhone: dbBill.ownerPhone,
         ownerEmail: dbBill.ownerEmail ?? null,
         isTest: dbBill.isTest,
@@ -441,7 +482,7 @@ export async function getBill(id: string): Promise<Bill | null> {
     return null
   }
   const bills = await readBills()
-  return bills.find((b) => b.id === id) ?? null
+  return bills.find(b => b.id === id) ?? null
 }
 
 export async function recordPayment(
@@ -449,7 +490,7 @@ export async function recordPayment(
   amount: number,
   payerName?: string | null,
   payerPhone?: string | null,
-  payerEmail?: string | null,
+  payerEmail?: string | null
 ): Promise<Bill | null> {
   if (useDb) {
     return await recordPaymentDb(id, amount, payerName, payerPhone, payerEmail)
@@ -457,12 +498,15 @@ export async function recordPayment(
   const bill = await getBill(id)
   if (!bill) return null
   const paid = Number(bill.amountPaid || 0) + Number(amount)
+  const cleared = paid >= Number(bill.amount)
   return updateBill(id, {
     amountPaid: Math.round(paid * 100) / 100,
+    status: cleared ? 'paid' : bill.status,
     payerName: payerName ?? bill.payerName,
     payerPhone: payerPhone ?? bill.payerPhone,
     payerEmail: payerEmail ?? bill.payerEmail,
     lastPaymentAmount: Math.round(amount * 100) / 100,
     lastPaymentAt: new Date().toISOString(),
+    evidenceOcr: bill.evidenceOcr,
   })
 }

@@ -1,5 +1,5 @@
 /**
- * Payment processing layer for BillLift.
+ * Payment processing layer for BillionaireSwipe.
  *
  * Configuration:
  * - Set STRIPE_SECRET_KEY and NEXT_PUBLIC_APP_URL in your env to enable
@@ -41,7 +41,7 @@ export async function createCheckoutSession({
   body.set('payment_method_types[0]', 'card')
   body.set('line_items[0][price_data][currency]', currency.toLowerCase())
   body.set('line_items[0][price_data][unit_amount]', String(Math.round(amount * 100)))
-  body.set('line_items[0][price_data][product_data][name]', `BillLift contribution`)
+  body.set('line_items[0][price_data][product_data][name]', `BillionaireSwipe contribution`)
   body.set('line_items[0][quantity]', '1')
   body.set('success_url', `${appUrl}/pay/${billId}?checkout=success`)
   body.set('cancel_url', `${appUrl}/pay/${billId}?checkout=cancel`)
@@ -85,7 +85,7 @@ export async function verifyCheckoutSession(sessionId: string): Promise<{
 
   const res = await fetch(
     `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
-    { headers: { Authorization: `Bearer ${STRIPE_SECRET_KEY}` } },
+    { headers: { Authorization: `Bearer ${STRIPE_SECRET_KEY}` } }
   )
   if (!res.ok) return empty
 

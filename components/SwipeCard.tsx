@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { X, Heart, CheckCircle } from 'lucide-react'
 import type { Bill } from '@/lib/types'
-import { formatMoney, progressPercent, maskPhone } from '@/lib/utils'
+import { formatMoney, progressPercent, maskPhone, evidenceHref } from '@/lib/utils'
 import { getContributedBillIds } from '@/lib/storage'
 
 interface SwipeCardProps {
@@ -49,7 +49,8 @@ export function SwipeCard({ bill, onSwipe, isTop, index }: SwipeCardProps) {
 
   return (
     <div
-      className={`absolute inset-0 bg-[#141e33] rounded-[24px] border border-white/10 overflow-hidden ${isTop ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'}`}
+      role="grid"
+      className={`absolute inset-0 bg-surface rounded-xl border border-subtle overflow-hidden ${isTop ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'}`}
       style={{
         transform,
         transition: draggingRef.current && isTop ? 'none' : 'transform 0.3s ease-out',
@@ -57,12 +58,12 @@ export function SwipeCard({ bill, onSwipe, isTop, index }: SwipeCardProps) {
         touchAction: 'none',
         userSelect: 'none',
       }}
-      onPointerDown={(e) => {
+      onPointerDown={e => {
         if (!isTop) return
         draggingRef.current = true
         startXRef.current = e.clientX
       }}
-      onPointerMove={(e) => {
+      onPointerMove={e => {
         if (!draggingRef.current || !isTop) return
         setDragX(e.clientX - startXRef.current)
       }}
@@ -71,24 +72,36 @@ export function SwipeCard({ bill, onSwipe, isTop, index }: SwipeCardProps) {
       onPointerLeave={endDrag}
     >
       {/* LIKE / HELP badge (right drag) */}
-      <div className="absolute top-4 left-4 z-10 -rotate-12" style={{ opacity: showLike ? badgeOpacity : 0 }}>
-        <div className="bg-emerald-400 text-black font-black px-4 py-2 rounded-xl border-4 border-emerald-400 flex items-center gap-1">
+      <div
+        data-testid="help-badge"
+        className="absolute top-4 left-4 z-10 -rotate-12"
+        style={{ opacity: showLike ? badgeOpacity : 0 }}
+      >
+        <div className="bg-pay text-white font-black px-4 py-2 rounded-xl border-4 border-pay flex items-center gap-1">
           <Heart className="w-6 h-6" /> HELP
         </div>
       </div>
       {/* NOPE / PASS badge (left drag) */}
-      <div className="absolute top-4 right-4 z-10 rotate-12" style={{ opacity: showNope ? badgeOpacity : 0 }}>
-        <div className="bg-rose-400 text-black font-black px-4 py-2 rounded-xl border-4 border-rose-400 flex items-center gap-1">
+      <div
+        data-testid="pass-badge"
+        className="absolute top-4 right-4 z-10 rotate-12"
+        style={{ opacity: showNope ? badgeOpacity : 0 }}
+      >
+        <div className="bg-pass text-white font-black px-4 py-2 rounded-xl border-4 border-pass flex items-center gap-1">
           <X className="w-6 h-6" /> PASS
         </div>
       </div>
 
       <div className="p-6 space-y-4 h-full flex flex-col">
         <div className="flex justify-between items-start">
-          <span className="text-[10px] bg-amber-400/10 text-amber-300 border border-amber-400/20 px-2 py-1 rounded-full">{bill.billType}</span>
+          <span className="text-[10px] bg-secondary text-warning border border-warning/20 px-2 py-1 rounded-full">
+            {bill.billType}
+          </span>
           <div className="flex items-center gap-2">
             {getContributedBillIds().includes(bill.id) && (
-              <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/20 px-2 py-1 rounded-full">YOU HELPED</span>
+              <span className="text-[10px] bg-pay/10 text-pay border border-pay/20 px-2 py-1 rounded-full">
+                YOU HELPED
+              </span>
             )}
             <span className="text-[10px] text-slate-500 flex items-center gap-1">
               <CheckCircle className="w-3 h-3" /> Verified
@@ -97,48 +110,58 @@ export function SwipeCard({ bill, onSwipe, isTop, index }: SwipeCardProps) {
         </div>
 
         <div>
-          <h1 className="text-2xl font-bold">{bill.studentName}</h1>
-          <p className="text-sm text-slate-400">{bill.school} • {bill.billId}</p>
+          <h1 className="text-2xl font-bold text-slate-900">{bill.studentName}</h1>
+          <p className="text-sm text-slate-400">
+            {bill.school} • {bill.billId}
+          </p>
         </div>
 
-        <p className="text-sm text-slate-300 line-clamp-3">{bill.description}</p>
+        <p className="text-sm text-slate-700 line-clamp-3">{bill.description}</p>
 
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
-            <span className="text-slate-400">Total: {formatMoney(bill.amount, bill.currency)}</span>
-            <span className="text-amber-300 font-bold">{left === 0 ? 'Cleared!' : `${bill.currency} ${left.toLocaleString()} left`}</span>
+            <span className="text-slate-500">Total: {formatMoney(bill.amount, bill.currency)}</span>
+            <span className="text-warning font-bold">
+              {left === 0 ? 'Cleared!' : `${bill.currency} ${left.toLocaleString()} left`}
+            </span>
           </div>
-          <div className="h-3 bg-black/40 rounded-full overflow-hidden">
-            <div className="h-full bg-emerald-400 transition-all" style={{ width: `${pct}%` }} />
+          <div className="h-3 bg-secondary rounded-full overflow-hidden">
+            <div className="h-full bg-pay transition-all" style={{ width: `${pct}%` }} />
           </div>
           <div className="flex justify-between text-[11px] text-slate-500">
-            <span>{bill.currency} {paid.toLocaleString()} paid</span>
+            <span>
+              {bill.currency} {paid.toLocaleString()} paid
+            </span>
             <span>{pct}%</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] bg-black/30 rounded-full px-3 py-2 border border-white/5">
-          <span className="text-slate-300">Owner: {maskPhone(bill.ownerPhone)}</span>
+        <div className="flex items-center gap-2 text-[11px] bg-secondary/30 rounded-full px-3 py-2 border border-subtle">
+          <span className="text-slate-700">Owner: {maskPhone(bill.ownerPhone)}</span>
         </div>
 
         {bill.evidenceUrl && (
-          <a href={bill.evidenceUrl} target="_blank" className="flex items-center gap-1 text-[11px] text-amber-300 underline">
+          <a
+            href={evidenceHref(bill.evidenceUrl) ?? undefined}
+            target="_blank"
+            className="flex items-center gap-1 text-warning underline"
+          >
             View Evidence
           </a>
         )}
 
-        <div className="mt-auto pt-4 border-t border-white/5 flex gap-3">
+        <div className="mt-auto pt-4 border-t border-subtle flex gap-3">
           <button
             onClick={() => isTop && onSwipe('left', bill)}
             disabled={!isTop}
-            className="flex-1 bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-rose-500/30 disabled:opacity-50"
+            className="flex-1 bg-pass/10 text-pass border border-pass/30 font-bold py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-pass/20 disabled:opacity-50"
           >
             <X className="w-5 h-5" /> Pass
           </button>
           <button
             onClick={() => isTop && onSwipe('right', bill)}
             disabled={!isTop}
-            className="flex-1 bg-emerald-500 text-black font-black py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-emerald-400 disabled:opacity-50"
+            className="flex-1 bg-pay text-white font-black py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-pay/90 disabled:opacity-50"
           >
             <Heart className="w-5 h-5" /> Help
           </button>

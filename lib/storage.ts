@@ -30,12 +30,12 @@ export function addContribution(record: ContributionRecord) {
 }
 
 export function getContributedBillIds(): string[] {
-  return Array.from(new Set(readContributions().map((c) => c.billId)))
+  return Array.from(new Set(readContributions().map(c => c.billId)))
 }
 
 export function removeContributedBillId(billId: string) {
   if (typeof window === 'undefined') return
-  const list = readContributions().filter((c) => c.billId !== billId)
+  const list = readContributions().filter(c => c.billId !== billId)
   window.localStorage.setItem(KEY, JSON.stringify(list))
 }
 

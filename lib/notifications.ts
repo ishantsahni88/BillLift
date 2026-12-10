@@ -1,5 +1,5 @@
 /**
- * Notification layer for BillLift.
+ * Notification layer for BillionaireSwipe.
  *
  * Configuration:
  * - Set RESEND_API_KEY and NEXT_PUBLIC_APP_URL to enable email notifications.
@@ -18,7 +18,11 @@ export interface EmailPayload {
   html: string
 }
 
-export async function sendEmail({ to, subject, html }: EmailPayload): Promise<{ ok: boolean, error?: string }> {
+export async function sendEmail({
+  to,
+  subject,
+  html,
+}: EmailPayload): Promise<{ ok: boolean; error?: string }> {
   if (!RESEND_API_KEY) {
     return { ok: false, error: 'RESEND_API_KEY not configured' }
   }
@@ -30,7 +34,7 @@ export async function sendEmail({ to, subject, html }: EmailPayload): Promise<{ 
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: 'BillLift <notifications@billlift.vercel.app>',
+      from: 'BillionaireSwipe <notifications@billionaireswipe.vercel.app>',
       to,
       subject,
       html,
@@ -48,9 +52,16 @@ export async function sendEmail({ to, subject, html }: EmailPayload): Promise<{ 
 // Notify bill owner that their bill has received a contribution
 export async function notifyContributionReceived(
   ownerEmail: string | null,
-  bill: { studentName: string; billId: string; currency: string; amountPaid: number; amount: number; billType: string },
+  bill: {
+    studentName: string
+    billId: string
+    currency: string
+    amountPaid: number
+    amount: number
+    billType: string
+  },
   donorName: string | null,
-  donorAmount: number,
+  donorAmount: number
 ): Promise<{ ok: boolean }> {
   if (!ownerEmail || !emailEnabled) return { ok: false }
 
@@ -75,7 +86,7 @@ export async function notifyBillStatusChanged(
   ownerEmail: string | null,
   studentName: string,
   billId: string,
-  status: string,
+  status: string
 ): Promise<{ ok: boolean }> {
   if (!ownerEmail || !emailEnabled) return { ok: false }
 
@@ -83,12 +94,12 @@ export async function notifyBillStatusChanged(
     status === 'approved'
       ? 'Your bill has been approved and is now visible to donors.'
       : status === 'rejected'
-      ? 'Unfortunately, your bill was not approved at this time.'
-      : `Your bill status changed to: ${status}`
+        ? 'Unfortunately, your bill was not approved at this time.'
+        : `Your bill status changed to: ${status}`
 
   const result = await sendEmail({
     to: ownerEmail,
-    subject: `Your BillLift bill (${billId}) ${status}`,
+    subject: `Your BillionaireSwipe bill (${billId}) ${status}`,
     html: `
       <h2>Update on your bill</h2>
       <p>Hello ${studentName},</p>

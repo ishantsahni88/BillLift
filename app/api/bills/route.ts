@@ -12,7 +12,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const body: BillInput = await req.json().catch(() => ({}) as Partial<BillInput>)
   const required: (keyof BillInput)[] = ['studentName', 'amount', 'school', 'description']
-  const missing = required.find((k) => body[k] === undefined || body[k] === '')
+  const missing = required.find(k => body[k] === undefined || body[k] === '')
   if (missing) {
     return NextResponse.json({ error: `Missing required field: ${missing}` }, { status: 400 })
   }
@@ -26,6 +26,7 @@ export async function POST(req: Request) {
     ownerPhone: body.ownerPhone ?? null,
     ownerEmail: body.ownerEmail ?? null,
     evidenceUrl: body.evidenceUrl ?? null,
+    evidenceOcr: body.evidenceOcr ?? null,
   })
   return NextResponse.json({ bill }, { status: 201 })
 }

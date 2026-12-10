@@ -9,9 +9,15 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        primary: '#0F172A',
-        accent: '#10B981',
-        gold: '#F59E0B',
+        primary: '#1F5F5B',
+        secondary: '#E9DCC9',
+        pay: '#2E7D5B',
+        pass: '#6B7280',
+        warning: '#D97706',
+        error: '#B42318',
+        background: '#F7F5F2',
+        surface: '#FFFFFF',
+        subtle: '#E5E1DA',
       },
       fontFamily: {
         sans: ['var(--font-inter)', 'sans-serif'],

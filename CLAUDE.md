@@ -4,13 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**BillLift** — a swipe-based Ghana bill-clearing web app modeled after Tinder's UX. Users post bills (school fees, electricity, rent, medical, etc.) with evidence; donors swipe right to help or left to pass. Admins verify/approve bills. Contributions tracked via localStorage; bills persisted in Neon PostgreSQL (`.data/bills.json` is the local dev fallback).
+**BillionaireSwipe** — a swipe-based Ghana bill-clearing web app modeled after Tinder's UX. Users post bills (school fees, electricity, rent, medical, etc.) with evidence; donors swipe right to help or left to pass. Admins verify/approve bills. Contributions tracked via localStorage; bills persisted in Neon PostgreSQL (`.data/bills.json` is the local dev fallback).
 
 ## Tech Stack
 
 - **Framework:** Next.js 14 (App Router) + React 18
 - **Language:** TypeScript
-- **Styling:** Tailwind CSS (dark theme #0a0f1e, amber/emerald accents)
+- **Styling:** Tailwind CSS (Bill Swipe design system - light theme: background #F7F5F2, primary #1F5F5B, pay #2E7D5B, pass #6B7280, warning #D97706, error #B42318)
 - **Linting:** ESLint (`next/core-web-vitals`) via `next lint`
 - **Formatting:** Prettier (no semicolons, single quotes, trailing commas es5)
 
@@ -91,5 +91,4 @@ vercel.json        # Vercel deployment config
 
 - File-based storage (`.data/bills.json`, `public/uploads/evidence/`) does not persist across serverless invocations on Vercel. Production deploy requires a hosted database via Vercel Marketplace (Neon/Supabase/Upstash).
 - No real payment provider integration yet (amounts recorded manually via API).
-- No server-side auth; admin uses client-side password.
-- No tests yet.
+- Admin auth uses server-side cookie (`swipedebt_admin`) set via `ADMIN_PASSWORD` env var (`app/api/admin/auth/route.ts`). No hardcoded fallback.

@@ -26,7 +26,7 @@ export async function PATCH(req: Request, ctx: RouteContext) {
       patch.recordPayment,
       patch.payerName,
       patch.payerPhone,
-      patch.payerEmail,
+      patch.payerEmail
     )
     if (!bill) return NextResponse.json({ error: 'Bill not found' }, { status: 404 })
 
@@ -46,7 +46,7 @@ export async function PATCH(req: Request, ctx: RouteContext) {
           billType: bill.billType,
         },
         donorName,
-        contributionAmount,
+        contributionAmount
       )
     }
 
@@ -67,7 +67,7 @@ export async function PATCH(req: Request, ctx: RouteContext) {
           existing.ownerEmail,
           existing.studentName,
           existing.billId,
-          patch.status,
+          patch.status
         )
       }
     } catch {}
