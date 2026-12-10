@@ -99,4 +99,65 @@ describe('SwipeCard', () => {
     fireEvent.click(passBtn)
     expect(onSwipe).toHaveBeenCalledWith('left', bill)
   })
+
+  // jsdom's PointerEvent drops clientX from init, so define it manually.
+  function pointer(card: Element, type: string, clientX: number) {
+    const e = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperties(e, {
+      clientX: { value: clientX },
+      pointerId: { value: 1 },
+    })
+    fireEvent(card, e)
+  }
+
+  function drag(card: Element, from: number, to: number) {
+    pointer(card, 'pointerdown', from)
+    pointer(card, 'pointermove', to)
+    pointer(card, 'pointerup', to)
+  }
+
+  it('dragging right past threshold swipes right', () => {
+    jest.useFakeTimers()
+    try {
+      const onSwipe = jest.fn()
+      const { container } = render(
+        <SwipeCard bill={bill} onSwipe={onSwipe} isTop={true} index={0} />
+      )
+      drag(container.querySelector('[role="grid"]')!, 200, 350)
+      jest.runAllTimers()
+      expect(onSwipe).toHaveBeenCalledWith('right', bill)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('dragging left past threshold swipes left', () => {
+    jest.useFakeTimers()
+    try {
+      const onSwipe = jest.fn()
+      const { container } = render(
+        <SwipeCard bill={bill} onSwipe={onSwipe} isTop={true} index={0} />
+      )
+      drag(container.querySelector('[role="grid"]')!, 300, 120)
+      jest.runAllTimers()
+      expect(onSwipe).toHaveBeenCalledWith('left', bill)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('dragging below threshold does not swipe', () => {
+    jest.useFakeTimers()
+    try {
+      const onSwipe = jest.fn()
+      const { container } = render(
+        <SwipeCard bill={bill} onSwipe={onSwipe} isTop={true} index={0} />
+      )
+      drag(container.querySelector('[role="grid"]')!, 200, 250)
+      jest.runAllTimers()
+      expect(onSwipe).not.toHaveBeenCalled()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
 })

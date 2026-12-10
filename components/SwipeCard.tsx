@@ -17,7 +17,9 @@ const THRESHOLD = 100
 
 export function SwipeCard({ bill, onSwipe, isTop, index }: SwipeCardProps) {
   const draggingRef = useRef(false)
+  const capturedRef = useRef(false)
   const startXRef = useRef(0)
+  const dragXRef = useRef(0)
   const [dragX, setDragX] = useState(0)
   const [exiting, setExiting] = useState(false)
 
@@ -35,14 +37,17 @@ export function SwipeCard({ bill, onSwipe, isTop, index }: SwipeCardProps) {
     ? `translateX(${exiting ? direction * 400 : dragX}px) rotate(${dragX / 12}deg)`
     : `scale(${0.94 - index * 0.02}) translateY(-${index * 8}px)`
 
-  function endDrag() {
+  function endDrag(commit = true) {
     if (!draggingRef.current || !isTop) return
     draggingRef.current = false
-    if (Math.abs(dragX) > THRESHOLD) {
+    capturedRef.current = false
+    const finalX = dragXRef.current
+    if (commit && Math.abs(finalX) > THRESHOLD) {
       setExiting(true)
-      const dir = dragX > 0 ? 'right' : 'left'
+      const dir = finalX > 0 ? 'right' : 'left'
       setTimeout(() => onSwipe(dir, bill), 250)
     } else {
+      dragXRef.current = 0
       setDragX(0)
     }
   }
@@ -50,7 +55,7 @@ export function SwipeCard({ bill, onSwipe, isTop, index }: SwipeCardProps) {
   return (
     <div
       role="grid"
-      className={`absolute inset-0 bg-surface rounded-xl border border-subtle overflow-hidden ${isTop ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'}`}
+      className={`absolute inset-0 bg-surface rounded-xl border border-subtle overflow-hidden [&_*]:[touch-action:none] ${isTop ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none'}`}
       style={{
         transform,
         transition: draggingRef.current && isTop ? 'none' : 'transform 0.3s ease-out',
@@ -61,15 +66,29 @@ export function SwipeCard({ bill, onSwipe, isTop, index }: SwipeCardProps) {
       onPointerDown={e => {
         if (!isTop) return
         draggingRef.current = true
+        capturedRef.current = false
+        dragXRef.current = 0
         startXRef.current = e.clientX
       }}
       onPointerMove={e => {
         if (!draggingRef.current || !isTop) return
-        setDragX(e.clientX - startXRef.current)
+        const dx = e.clientX - startXRef.current
+        dragXRef.current = dx
+        setDragX(dx)
+        // Capture the pointer once a real drag starts so fast moves that
+        // leave the card bounds still track, and pointerup is received.
+        // Deferred until movement so plain button/link clicks still work.
+        if (!capturedRef.current && Math.abs(dx) > 8) {
+          capturedRef.current = true
+          try {
+            if (typeof e.currentTarget.setPointerCapture === 'function') {
+              e.currentTarget.setPointerCapture(e.pointerId)
+            }
+          } catch {}
+        }
       }}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
-      onPointerLeave={endDrag}
+      onPointerUp={() => endDrag(true)}
+      onPointerCancel={() => endDrag(false)}
     >
       {/* LIKE / HELP badge (right drag) */}
       <div
