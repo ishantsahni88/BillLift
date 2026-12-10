@@ -14,7 +14,9 @@ interface SwipeDeckProps {
 }
 
 export function SwipeDeck({ bills, onHelp, onPass }: SwipeDeckProps) {
-  const [queue, setQueue] = useState<Bill[]>(bills)
+  const [queue, setQueue] = useState<Bill[]>(() =>
+    bills.filter(b => !getSwipedBillIds().includes(b.id))
+  )
   const [deckKey, setDeckKey] = useState(0)
   const [celebrating, setCelebrating] = useState(false)
   const [clearedBill, setClearedBill] = useState<Bill | null>(null)
@@ -27,7 +29,7 @@ export function SwipeDeck({ bills, onHelp, onPass }: SwipeDeckProps) {
   useEffect(() => {
     if (prevBillsKeyRef.current !== billsKey) {
       prevBillsKeyRef.current = billsKey
-      setQueue(bills)
+      setQueue(bills.filter(b => !getSwipedBillIds().includes(b.id)))
     }
   }, [billsKey, bills])
 

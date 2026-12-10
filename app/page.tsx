@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   Search,
+  X,
   MapPin,
   Phone,
   CheckCircle,
@@ -30,7 +31,7 @@ import {
 import type { Bill } from '@/lib/types'
 import { formatMoney, progressPercent, maskPhone, evidenceHref } from '@/lib/utils'
 import { SwipeDeck } from '@/components/SwipeDeck'
-import { getSwipedBillIds } from '@/lib/storage'
+import { addSwipedBillId } from '@/lib/storage'
 
 const BILL_TYPES = [
   'All',
@@ -85,6 +86,7 @@ export default function HomePage() {
   const [sort, setSort] = useState<SortOption>('newest')
   const [amountMin, setAmountMin] = useState<number | null>(null)
   const [amountMax, setAmountMax] = useState<number | null>(null)
+  const [passedIds, setPassedIds] = useState<string[]>([])
 
   async function fetchBills() {
     setLoading(true)
@@ -276,7 +278,10 @@ export default function HomePage() {
         {!loading && categoryStats.some(c => c.count > 0) && (
           <div className="mt-3 flex gap-2 overflow-x-auto no-scrollbar pb-1">
             <button
-              onClick={() => setTypeFilter('All')}
+              onClick={() => {
+                setTypeFilter('All')
+                setView('swipe')
+              }}
               className={`flex flex-col gap-1 px-3 py-2 rounded-xl text-xs border whitespace-nowrap transition min-w-[110px] text-left ${
                 typeFilter === 'All'
                   ? 'bg-primary text-white border-primary'
@@ -307,7 +312,9 @@ export default function HomePage() {
                   key={c.type}
                   onClick={() => {
                     setTypeFilter(active ? 'All' : c.type)
-                    setView('grid')
+                    // Open the swipe deck so users can drag left to pass
+                    // and right to help on this category's bills.
+                    setView('swipe')
                   }}
                   className={`flex flex-col gap-1 px-3 py-2 rounded-xl text-xs border whitespace-nowrap transition min-w-[110px] text-left ${
                     active
@@ -370,15 +377,13 @@ export default function HomePage() {
           </div>
         ) : view === 'swipe' ? (
           <div className="max-w-6xl mx-auto p-4">
-            <SwipeDeck
-              bills={sortedBills.filter(b => !getSwipedBillIds().includes(b.id))}
-              onHelp={handleHelp}
-              onPass={handlePass}
-            />
+            <SwipeDeck bills={sortedBills} onHelp={handleHelp} onPass={handlePass} />
           </div>
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {sortedBills.map(bill => {
+            {sortedBills
+              .filter(bill => !passedIds.includes(bill.id))
+              .map(bill => {
               const total = Number(bill.amount)
               const paid = Number(bill.amountPaid || 0)
               const left = Math.max(0, total - paid)
@@ -451,6 +456,16 @@ export default function HomePage() {
                     )}
                   </div>
                   <div className="p-3 bg-secondary/30 border-t border-subtle flex gap-2">
+                    <button
+                      onClick={() => {
+                        addSwipedBillId(bill.id)
+                        setPassedIds(prev => [...prev, bill.id])
+                      }}
+                      className="px-4 bg-pass/10 text-pass border border-pass/30 font-bold rounded-full text-sm flex items-center justify-center gap-1"
+                    >
+                      <X className="w-4 h-4" />
+                      Pass
+                    </button>
                     <Link
                       href={`/pay/${bill.id}`}
                       className="flex-1 bg-primary text-white font-bold py-3 rounded-full text-center text-sm flex items-center justify-center gap-1"

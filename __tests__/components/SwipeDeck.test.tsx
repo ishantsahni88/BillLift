@@ -1,8 +1,9 @@
 /**
  * @jest-environment jsdom
  */
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { SwipeDeck } from '@/components/SwipeDeck'
+import { addSwipedBillId, clearSwipedBillIds } from '@/lib/storage'
 
 const makeBill = (overrides: Partial<any> = {}): any => ({
   id: 'bill-test',
@@ -48,6 +49,21 @@ describe('SwipeDeck', () => {
 
     expect(screen.getByText(/Rent Person/i)).toBeInTheDocument()
     expect(screen.queryByText(/Water Person/i)).not.toBeInTheDocument()
+  })
+
+  it('Review Again restores previously swiped bills', () => {
+    clearSwipedBillIds()
+    const rent1 = makeBill({ id: 'rent-1', studentName: 'Rent One', billType: 'Rent' })
+    const rent2 = makeBill({ id: 'rent-2', studentName: 'Rent Two', billType: 'Rent' })
+    addSwipedBillId('rent-1')
+    addSwipedBillId('rent-2')
+    const noop = () => {}
+    render(<SwipeDeck bills={[rent1, rent2]} onHelp={noop} onPass={noop} />)
+    // Both already swiped in a previous session -> empty deck
+    expect(screen.getByText(/All caught up/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Review Again/i }))
+    expect(screen.getByText(/Rent One/i)).toBeInTheDocument()
+    clearSwipedBillIds()
   })
 
   it('shows empty state when filtered set is empty', () => {
