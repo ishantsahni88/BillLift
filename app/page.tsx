@@ -111,10 +111,22 @@ export default function HomePage() {
   // of the page), scroll it into view — otherwise it renders far below
   // the fold and looks hidden.
   const deckRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLDivElement>(null)
+  // Jump the screen straight to the swipe card, positioned exactly below
+  // the sticky nav. Instant (no animation to wait through), and works
+  // even when already in swipe view (e.g. tapping another category).
+  function scrollToDeck() {
+    const deck = deckRef.current
+    if (!deck) return
+    const headerH = headerRef.current?.getBoundingClientRect().height ?? 64
+    const y = deck.getBoundingClientRect().top + window.scrollY - headerH - 8
+    window.scrollTo({ top: Math.max(0, y), behavior: 'auto' })
+  }
+  function jumpToDeck() {
+    requestAnimationFrame(() => setTimeout(scrollToDeck, 30))
+  }
   useEffect(() => {
-    if (view === 'swipe') {
-      deckRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
+    if (view === 'swipe') scrollToDeck()
   }, [view])
 
   // Restore globe region choice
@@ -232,7 +244,7 @@ export default function HomePage() {
     <main className="min-h-screen bg-background text-slate-900">
       {/* Header — only the slim nav row sticks; search/filters/categories
           scroll away so they never cover the swipe deck */}
-      <div className="sticky top-0 z-20 bg-background/90 backdrop-blur border-b border-subtle px-4 py-2">
+      <div ref={headerRef} className="sticky top-0 z-20 bg-background/90 backdrop-blur border-b border-subtle px-4 py-2">
         <div className="max-w-6xl mx-auto flex justify-between items-center gap-4 flex-wrap">
           <div>
             <Link href="/" className="flex items-center gap-2">
@@ -246,7 +258,10 @@ export default function HomePage() {
           <div className="flex gap-2 items-center">
             <div className="flex bg-surface border border-subtle rounded-full p-1">
               <button
-                onClick={() => setView('swipe')}
+                onClick={() => {
+                  setView('swipe')
+                  jumpToDeck()
+                }}
                 className={`px-3 py-1.5 rounded-full text-xs flex items-center gap-1 ${view === 'swipe' ? 'bg-warning text-white font-bold' : 'text-slate-500'}`}
               >
                 <Layers className="w-3.5 h-3.5" />
@@ -389,6 +404,7 @@ export default function HomePage() {
               onClick={() => {
                 setTypeFilter('All')
                 setView('swipe')
+                jumpToDeck()
               }}
               className={`flex flex-col gap-1 px-3 py-2 rounded-xl text-xs border whitespace-nowrap transition min-w-[110px] text-left ${
                 typeFilter === 'All'
@@ -421,8 +437,10 @@ export default function HomePage() {
                   onClick={() => {
                     setTypeFilter(active ? 'All' : c.type)
                     // Open the swipe deck so users can drag left to pass
-                    // and right to help on this category's bills.
+                    // and right to help on this category's bills, and jump
+                    // the screen straight to the card.
                     setView('swipe')
+                    jumpToDeck()
                   }}
                   className={`flex flex-col gap-1 px-3 py-2 rounded-xl text-xs border whitespace-nowrap transition min-w-[110px] text-left ${
                     active
