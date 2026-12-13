@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -106,6 +106,16 @@ export default function HomePage() {
     totalRemainingApproved: number
     currency: string
   } | null>(null)
+
+  // When the swipe deck opens (category card or Swipe toggle near the top
+  // of the page), scroll it into view — otherwise it renders far below
+  // the fold and looks hidden.
+  const deckRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (view === 'swipe') {
+      deckRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [view])
 
   // Restore globe region choice
   useEffect(() => {
@@ -220,8 +230,9 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen bg-background text-slate-900">
-      {/* Header */}
-      <div className="sticky top-0 z-20 bg-background/90 backdrop-blur border-b border-subtle p-4">
+      {/* Header — only the slim nav row sticks; search/filters/categories
+          scroll away so they never cover the swipe deck */}
+      <div className="sticky top-0 z-20 bg-background/90 backdrop-blur border-b border-subtle px-4 py-2">
         <div className="max-w-6xl mx-auto flex justify-between items-center gap-4 flex-wrap">
           <div>
             <Link href="/" className="flex items-center gap-2">
@@ -263,7 +274,9 @@ export default function HomePage() {
             </Link>
           </div>
         </div>
-        <div className="max-w-6xl mx-auto mt-4 flex gap-2">
+      </div>
+      <div className="px-4 pt-4">
+        <div className="max-w-6xl mx-auto flex gap-2">
           <div className="relative flex-1">
             <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
             <input
@@ -486,7 +499,7 @@ export default function HomePage() {
             </div>
           </div>
         ) : view === 'swipe' ? (
-          <div className="max-w-6xl mx-auto p-4">
+          <div ref={deckRef} className="max-w-6xl mx-auto p-4 scroll-mt-24">
             <SwipeDeck bills={sortedBills} onHelp={handleHelp} onPass={handlePass} />
           </div>
         ) : (

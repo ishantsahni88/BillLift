@@ -85,7 +85,7 @@ export function SwipeDeck({ bills, onHelp, onPass }: SwipeDeckProps) {
 
   if (queue.length === 0) {
     return (
-      <div className="relative h-[620px] flex flex-col items-center justify-center text-center gap-4">
+      <div className="relative h-[min(620px,max(460px,calc(100dvh-190px)))] flex flex-col items-center justify-center text-center gap-4">
         <div className="text-5xl">🎉</div>
         <h2 className="text-2xl font-bold">All caught up</h2>
         <p className="text-sm text-slate-500">You reviewed every available bill.</p>
@@ -112,7 +112,7 @@ export function SwipeDeck({ bills, onHelp, onPass }: SwipeDeckProps) {
 
   return (
     <>
-      <div className="relative h-[620px] w-full max-w-[480px] mx-auto select-none">
+      <div className="relative h-[min(620px,max(460px,calc(100dvh-190px)))] w-full max-w-[480px] mx-auto select-none">
         {under2 && (
           <SwipeCard
             key={`${under2.id}-${deckKey}`}
