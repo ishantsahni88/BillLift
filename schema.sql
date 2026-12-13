@@ -119,3 +119,34 @@ VALUES
   ('bill-CA-100092', 'CA-100092', 'Kevin O''Neill', 'Miscellaneous', 680, 200, 'Canada Revenue Agency', 'Tax arrears payment plan installment to avoid wage garnishment.', 'CA', 'CAD', 'approved', '2026-11-09T14:45:00Z', 'https://billionaire-swipe.vercel.app/evidence/misc2.pdf', '16045559999', false),
   ('bill-CA-100093', 'CA-100093', 'Amina Diallo', 'Miscellaneous', 320, 0, 'Service Canada', 'Replacement of lost identification documents and certificates needed for employment.', 'CA', 'CAD', 'pending', '2026-11-13T09:00:00Z', 'https://billionaire-swipe.vercel.app/evidence/misc3.jpg', '15145552222', false)
 ON CONFLICT (id) DO NOTHING;
+
+-- Seed bill locations (idempotent; fills province/city on re-seed — the INSERT
+-- above uses DO NOTHING, so existing rows need these UPDATEs to gain locations)
+UPDATE bills SET province = 'BC', city = 'Vancouver' WHERE id = 'bill-CA-100001';
+UPDATE bills SET province = 'QC', city = 'Montreal' WHERE id = 'bill-CA-100011';
+UPDATE bills SET province = 'ON', city = 'Toronto' WHERE id = 'bill-CA-100012';
+UPDATE bills SET province = 'BC', city = 'Vancouver' WHERE id = 'bill-CA-100004';
+UPDATE bills SET province = 'ON', city = 'Toronto' WHERE id = 'bill-CA-100021';
+UPDATE bills SET province = 'AB', city = 'Calgary' WHERE id = 'bill-CA-100022';
+UPDATE bills SET province = 'ON', city = 'Ottawa' WHERE id = 'bill-CA-100031';
+UPDATE bills SET province = 'QC', city = 'Montreal' WHERE id = 'bill-CA-100032';
+UPDATE bills SET province = 'AB', city = 'Calgary' WHERE id = 'bill-CA-100033';
+UPDATE bills SET province = 'NS', city = 'Halifax' WHERE id = 'bill-CA-100002';
+UPDATE bills SET province = 'ON', city = 'Toronto' WHERE id = 'bill-CA-100041';
+UPDATE bills SET province = 'BC', city = 'Vancouver' WHERE id = 'bill-CA-100042';
+UPDATE bills SET province = 'QC', city = 'Montreal' WHERE id = 'bill-CA-100005';
+UPDATE bills SET province = 'ON', city = 'Ottawa' WHERE id = 'bill-CA-100051';
+UPDATE bills SET province = 'AB', city = 'Edmonton' WHERE id = 'bill-CA-100052';
+UPDATE bills SET province = 'ON', city = 'Toronto' WHERE id = 'bill-CA-100003';
+UPDATE bills SET province = 'BC', city = 'Vancouver' WHERE id = 'bill-CA-100008';
+UPDATE bills SET province = 'QC', city = 'Montreal' WHERE id = 'bill-CA-100061';
+UPDATE bills SET province = 'AB', city = 'Calgary' WHERE id = 'bill-CA-100062';
+UPDATE bills SET province = 'ON', city = 'Toronto' WHERE id = 'bill-CA-100006';
+UPDATE bills SET province = 'MB', city = 'Winnipeg' WHERE id = 'bill-CA-100071';
+UPDATE bills SET province = 'NB', city = 'Moncton' WHERE id = 'bill-CA-100072';
+UPDATE bills SET province = 'NL', city = 'St. John''s' WHERE id = 'bill-CA-100007';
+UPDATE bills SET province = 'PE', city = 'Charlottetown' WHERE id = 'bill-CA-100081';
+UPDATE bills SET province = 'YT', city = 'Whitehorse' WHERE id = 'bill-CA-100082';
+UPDATE bills SET province = 'AB', city = 'Edmonton' WHERE id = 'bill-CA-100091';
+UPDATE bills SET province = 'ON', city = 'Ottawa' WHERE id = 'bill-CA-100092';
+UPDATE bills SET province = 'NT', city = 'Yellowknife' WHERE id = 'bill-CA-100093';

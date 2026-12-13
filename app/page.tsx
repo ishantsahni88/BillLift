@@ -112,6 +112,7 @@ export default function HomePage() {
   // the fold and looks hidden.
   const deckRef = useRef<HTMLDivElement>(null)
   const headerRef = useRef<HTMLDivElement>(null)
+  const resultsRef = useRef<HTMLDivElement>(null)
   // Jump the screen straight to the swipe card, positioned exactly below
   // the sticky nav. Instant (no animation to wait through), and works
   // even when already in swipe view (e.g. tapping another category).
@@ -143,6 +144,19 @@ export default function HomePage() {
     try {
       window.localStorage.setItem('swipedebt_region', code ?? 'ALL')
     } catch {}
+    // Jump straight to the filtered results so the tap visibly responds —
+    // the results render below the map and would otherwise be off-screen.
+    if (code) {
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          const el = resultsRef.current
+          if (!el) return
+          const headerH = headerRef.current?.getBoundingClientRect().height ?? 64
+          const y = el.getBoundingClientRect().top + window.scrollY - headerH - 8
+          window.scrollTo({ top: Math.max(0, y), behavior: 'auto' })
+        }, 30)
+      )
+    }
   }
 
   // Live counts strip — poll every 60s
@@ -491,6 +505,7 @@ export default function HomePage() {
           <h2 className="text-sm font-bold mb-2">Browse by province</h2>
           <RegionMap counts={provinceCounts} selected={province} onSelect={pickProvince} />
         </div>
+        <div ref={resultsRef}>
         {loading ? (
           <div className="text-center py-20 text-slate-400">Loading verified bills...</div>
         ) : sortedBills.length === 0 ? (
@@ -666,6 +681,7 @@ export default function HomePage() {
             })}
           </div>
         )}
+        </div>
       </div>
 
       {lastPassed && (

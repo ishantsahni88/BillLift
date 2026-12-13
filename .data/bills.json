@@ -20,7 +20,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "BC",
+    "city": "Vancouver"
   },
   {
     "id": "bill-CA-100011",
@@ -43,7 +45,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "QC",
+    "city": "Montreal"
   },
   {
     "id": "bill-CA-100012",
@@ -66,7 +70,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Toronto"
   },
   {
     "id": "bill-CA-100004",
@@ -89,7 +95,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "BC",
+    "city": "Vancouver"
   },
   {
     "id": "bill-CA-100021",
@@ -112,7 +120,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Toronto"
   },
   {
     "id": "bill-CA-100022",
@@ -135,7 +145,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "AB",
+    "city": "Calgary"
   },
   {
     "id": "bill-CA-100031",
@@ -158,7 +170,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Ottawa"
   },
   {
     "id": "bill-CA-100032",
@@ -181,7 +195,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "QC",
+    "city": "Montreal"
   },
   {
     "id": "bill-CA-100033",
@@ -204,7 +220,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "AB",
+    "city": "Calgary"
   },
   {
     "id": "bill-CA-100002",
@@ -227,7 +245,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "NS",
+    "city": "Halifax"
   },
   {
     "id": "bill-CA-100041",
@@ -250,7 +270,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Toronto"
   },
   {
     "id": "bill-CA-100042",
@@ -273,7 +295,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "BC",
+    "city": "Vancouver"
   },
   {
     "id": "bill-CA-100005",
@@ -296,7 +320,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "QC",
+    "city": "Montreal"
   },
   {
     "id": "bill-CA-100051",
@@ -319,7 +345,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Ottawa"
   },
   {
     "id": "bill-CA-100052",
@@ -342,7 +370,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "AB",
+    "city": "Edmonton"
   },
   {
     "id": "bill-CA-100003",
@@ -365,7 +395,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Toronto"
   },
   {
     "id": "bill-CA-100008",
@@ -388,7 +420,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "BC",
+    "city": "Vancouver"
   },
   {
     "id": "bill-CA-100061",
@@ -411,7 +445,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "QC",
+    "city": "Montreal"
   },
   {
     "id": "bill-CA-100062",
@@ -434,7 +470,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "AB",
+    "city": "Calgary"
   },
   {
     "id": "bill-CA-100006",
@@ -457,7 +495,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Toronto"
   },
   {
     "id": "bill-CA-100071",
@@ -480,7 +520,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "MB",
+    "city": "Winnipeg"
   },
   {
     "id": "bill-CA-100072",
@@ -503,7 +545,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "NB",
+    "city": "Moncton"
   },
   {
     "id": "bill-CA-100007",
@@ -526,7 +570,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "NL",
+    "city": "St. John's"
   },
   {
     "id": "bill-CA-100081",
@@ -549,7 +595,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "PE",
+    "city": "Charlottetown"
   },
   {
     "id": "bill-CA-100082",
@@ -572,7 +620,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "YT",
+    "city": "Whitehorse"
   },
   {
     "id": "bill-CA-100091",
@@ -595,7 +645,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "AB",
+    "city": "Edmonton"
   },
   {
     "id": "bill-CA-100092",
@@ -618,7 +670,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Ottawa"
   },
   {
     "id": "bill-CA-100093",
@@ -641,7 +695,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "NT",
+    "city": "Yellowknife"
   },
   {
     "id": "bill-CA-100094",
@@ -663,7 +719,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Toronto"
   },
   {
     "id": "bill-CA-100095",
@@ -685,7 +743,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Toronto"
   },
   {
     "id": "bill-CA-100096",
@@ -707,7 +767,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Hamilton"
   },
   {
     "id": "bill-CA-100097",
@@ -729,7 +791,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Toronto"
   },
   {
     "id": "bill-CA-100098",
@@ -751,7 +815,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Toronto"
   },
   {
     "id": "bill-CA-100099",
@@ -773,7 +839,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Toronto"
   },
   {
     "id": "bill-CA-100100",
@@ -795,7 +863,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Toronto"
   },
   {
     "id": "bill-CA-100101",
@@ -817,7 +887,9 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Toronto"
   },
   {
     "id": "bill-CA-100102",
@@ -840,6 +912,8 @@
     "payerPhone": null,
     "payerEmail": null,
     "lastPaymentAmount": null,
-    "lastPaymentAt": null
+    "lastPaymentAt": null,
+    "province": "ON",
+    "city": "Hamilton"
   }
 ]
