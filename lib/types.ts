@@ -48,6 +48,12 @@ export interface Bill {
   payerEmail: string | null
   lastPaymentAmount: number | null
   lastPaymentAt: string | null
+  province: string | null
+  city: string | null
+  dueDate: string | null
+  householdSize: number | null
+  fundraiserUrl: string | null
+  evidenceHash: string | null
 }
 
 export interface BillInput {
@@ -61,4 +67,49 @@ export interface BillInput {
   ownerEmail: string | null
   evidenceUrl: string | null
   evidenceOcr: BillOcrResult | null
+  province: string | null
+  city: string | null
+  dueDate: string | null
+  householdSize: number | null
+  fundraiserUrl: string | null
+  evidenceHash: string | null
+}
+
+export type PaymentMethod = 'stripe' | 'venmo' | 'manual'
+
+export type PaymentStatus = 'counted' | 'pending' | 'rejected'
+
+export interface Payment {
+  id: string
+  billId: string
+  donorUserId: string | null
+  donorEmail: string | null
+  donorName: string | null
+  method: PaymentMethod
+  grossCents: number
+  feeCents: number
+  netCents: number
+  status: PaymentStatus
+  stripeSessionId: string | null
+  cartId: string | null
+  proofUrl: string | null
+  confirmDeadline: string | null
+  createdAt: string
+  confirmedAt: string | null
+}
+
+export interface PaymentInput {
+  billId: string
+  donorUserId?: string | null
+  donorEmail?: string | null
+  donorName?: string | null
+  method?: PaymentMethod
+  grossCents: number
+  feeCents?: number
+  netCents?: number
+  status?: PaymentStatus
+  stripeSessionId?: string | null
+  cartId?: string | null
+  proofUrl?: string | null
+  confirmDeadline?: string | null
 }

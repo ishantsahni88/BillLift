@@ -46,24 +46,72 @@ export function clearContributions() {
 
 const SWIPED_KEY = 'swipedebt_swiped'
 
-export function getSwipedBillIds(): string[] {
+export interface SwipedEntry {
+  id: string
+  at: string
+}
+
+function startOfToday(): number {
+  const d = new Date()
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
+
+function readSwipedEntries(): SwipedEntry[] {
   if (typeof window === 'undefined') return []
   try {
     const raw = window.localStorage.getItem(SWIPED_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
+    if (!Array.isArray(parsed)) return []
+    // Legacy format: plain string[] — migrate as "today" so existing passes
+    // are kept for the rest of the current day, then expire tomorrow.
+    if (parsed.length > 0 && typeof parsed[0] === 'string') {
+      const migrated: SwipedEntry[] = parsed.map(id => ({ id, at: new Date().toISOString() }))
+      try {
+        window.localStorage.setItem(SWIPED_KEY, JSON.stringify(migrated))
+      } catch {}
+      return migrated
+    }
+    return parsed.filter(
+      (e: any) => e && typeof e.id === 'string' && typeof e.at === 'string'
+    ) as SwipedEntry[]
   } catch {
     return []
   }
+}
+
+function writeSwipedEntries(entries: SwipedEntry[]) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(SWIPED_KEY, JSON.stringify(entries))
+  } catch {}
+}
+
+/** Today's swiped ids only — entries older than local midnight are pruned,
+ *  which is what makes the deck refill the next day. */
+export function getSwipedBillIds(): string[] {
+  const cutoff = startOfToday()
+  const entries = readSwipedEntries()
+  const fresh = entries.filter(e => new Date(e.at).getTime() >= cutoff)
+  if (fresh.length !== entries.length) writeSwipedEntries(fresh)
+  return fresh.map(e => e.id)
 }
 
 export function addSwipedBillId(billId: string) {
   if (typeof window === 'undefined') return
   const ids = getSwipedBillIds()
   if (!ids.includes(billId)) {
-    window.localStorage.setItem(SWIPED_KEY, JSON.stringify([billId, ...ids]))
+    const entries = readSwipedEntries().filter(e => e.id !== billId)
+    writeSwipedEntries([{ id: billId, at: new Date().toISOString() }, ...entries])
   }
+}
+
+/** Undo a pass: removes the bill from today's swiped list so it reappears. */
+export function removeSwipedBillId(billId: string) {
+  if (typeof window === 'undefined') return
+  const entries = readSwipedEntries().filter(e => e.id !== billId)
+  writeSwipedEntries(entries)
 }
 
 export function clearSwipedBillIds() {

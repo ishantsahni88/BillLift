@@ -30,6 +30,12 @@ const billInput: BillInput = {
   ownerEmail: 'test@example.com',
   evidenceUrl: null,
   evidenceOcr: null,
+  province: null,
+  city: null,
+  dueDate: null,
+  householdSize: null,
+  fundraiserUrl: null,
+  evidenceHash: null,
 }
 
 const makeBill = (overrides: Partial<Bill> = {}): Bill => ({
@@ -55,6 +61,12 @@ const makeBill = (overrides: Partial<Bill> = {}): Bill => ({
   payerEmail: null,
   lastPaymentAmount: null,
   lastPaymentAt: null,
+  province: null,
+  city: null,
+  dueDate: null,
+  householdSize: null,
+  fundraiserUrl: null,
+  evidenceHash: null,
   ...overrides,
 })
 

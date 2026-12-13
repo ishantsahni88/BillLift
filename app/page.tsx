@@ -27,11 +27,19 @@ import {
   SortDesc,
   DollarSign as DollarIcon,
   Clock as ClockIcon,
+  Globe,
+  Undo2,
 } from 'lucide-react'
 import type { Bill } from '@/lib/types'
 import { formatMoney, progressPercent, maskPhone, evidenceHref } from '@/lib/utils'
 import { SwipeDeck } from '@/components/SwipeDeck'
-import { addSwipedBillId } from '@/lib/storage'
+import { RegionMap } from '@/components/RegionMap'
+import { TaxNote } from '@/components/TaxNote'
+import { PaidStamp } from '@/components/PaidStamp'
+import { filterAndSortBills } from '@/lib/filters'
+import type { SortOption, DueWindow, HouseholdBucket } from '@/lib/filters'
+import { SUBDIVISIONS, provinceName } from '@/lib/regions'
+import { addSwipedBillId, removeSwipedBillId } from '@/lib/storage'
 
 const BILL_TYPES = [
   'All',
@@ -58,12 +66,11 @@ const CATEGORY_META: Record<string, { icon: typeof BookOpen; accent: string }> =
   'Miscellaneous': { icon: MoreHorizontal, accent: 'text-slate-500' },
 }
 
-type SortOption = 'newest' | 'most-funded' | 'most-needed' | 'name-asc' | 'name-desc'
-
 const SORT_OPTIONS = [
   { key: 'newest', label: 'Newest first' },
   { key: 'most-funded', label: 'Most funded %' },
   { key: 'most-needed', label: 'Most needed' },
+  { key: 'remaining-asc', label: 'Smallest remaining' },
   { key: 'name-asc', label: 'Name A-Z' },
   { key: 'name-desc', label: 'Name Z-A' },
 ]
@@ -87,6 +94,51 @@ export default function HomePage() {
   const [amountMin, setAmountMin] = useState<number | null>(null)
   const [amountMax, setAmountMax] = useState<number | null>(null)
   const [passedIds, setPassedIds] = useState<string[]>([])
+  const [province, setProvince] = useState<string | null>(null)
+  const [dueWindow, setDueWindow] = useState<DueWindow>(null)
+  const [household, setHousehold] = useState<HouseholdBucket>('all')
+  const [budget, setBudget] = useState<number | null>(null)
+  const [lastPassed, setLastPassed] = useState<Bill | null>(null)
+  const [stats, setStats] = useState<{
+    approvedCount: number
+    clearedCount: number
+    totalPaid: number
+    totalRemainingApproved: number
+    currency: string
+  } | null>(null)
+
+  // Restore globe region choice
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('swipedebt_region')
+      if (saved) setProvince(saved === 'ALL' ? null : saved)
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function pickProvince(code: string | null) {
+    setProvince(code)
+    try {
+      window.localStorage.setItem('swipedebt_region', code ?? 'ALL')
+    } catch {}
+  }
+
+  // Live counts strip — poll every 60s
+  useEffect(() => {
+    let cancelled = false
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/stats', { cache: 'no-store' })
+        if (res.ok && !cancelled) setStats(await res.json())
+      } catch {}
+    }
+    loadStats()
+    const t = setInterval(loadStats, 60000)
+    return () => {
+      cancelled = true
+      clearInterval(t)
+    }
+  }, [])
 
   async function fetchBills() {
     setLoading(true)
@@ -104,62 +156,47 @@ export default function HomePage() {
     fetchBills()
   }, [])
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    // If the search box contains a category name (e.g. "water", "rent",
-    // "school fees", "medical"), treat it as a category search so the
-    // results are exactly that category's bills.
-    const matchedCategory = q && q.length >= 3 && q !== 'bill'
-      ? BILL_TYPES.find(t => {
-          if (t === 'All') return false
-          const cat = t.toLowerCase()
-          const firstWord = cat.split(/[\s/]+/).filter(Boolean)[0]
-          return cat === q || firstWord === q || cat.includes(q)
-        }) ?? null
-      : null
-    // For non-category searches, match whole words (prefix) so that e.g.
-    // "rent" does not match "parent" appearing in a description.
-    const tokens = q && !matchedCategory ? q.split(/\s+/).filter(Boolean) : []
-    return bills.filter(b => {
-      if (typeFilter !== 'All' && b.billType !== typeFilter) return false
-      if (matchedCategory) {
-        if (b.billType !== matchedCategory) return false
-      } else if (tokens.length > 0) {
-        const words = `${b.studentName} ${b.billId} ${b.school} ${b.description} ${b.billType}`
-          .toLowerCase()
-          .split(/[^a-z0-9]+/)
-          .filter(Boolean)
-        if (!tokens.every(tok => words.some(w => w.startsWith(tok)))) return false
-      }
-      if (amountMin !== null && Number(b.amount) < amountMin) return false
-      if (amountMax !== null && Number(b.amount) > amountMax) return false
-      return true
-    })
-  }, [bills, search, typeFilter, amountMin, amountMax])
+  const sortedBills = useMemo(
+    () =>
+      filterAndSortBills(bills, {
+        search,
+        typeFilter,
+        amountMin,
+        amountMax,
+        province,
+        dueWindow,
+        household,
+        budget,
+        sort,
+      }),
+    [bills, search, typeFilter, amountMin, amountMax, province, dueWindow, household, budget, sort]
+  )
 
-  // Apply sort to filtered set
-  const sortedBills = useMemo(() => {
-    const copy = [...filtered].sort((a, b) => {
-      switch (sort) {
-        case 'most-funded':
-          const pa = Number(a.amountPaid || 0) / Math.max(1, Number(a.amount))
-          const pb = Number(b.amountPaid || 0) / Math.max(1, Number(b.amount))
-          return pb - pa
-        case 'most-needed':
-          const na = Math.max(0, Number(a.amount) - Number(a.amountPaid || 0))
-          const nb = Math.max(0, Number(b.amount) - Number(b.amountPaid || 0))
-          return nb - na
-        case 'name-asc':
-          return (a.studentName || '').localeCompare(b.studentName || '')
-        case 'name-desc':
-          return (b.studentName || '').localeCompare(a.studentName || '')
-        case 'newest':
-        default:
-          return Number(b.createdAt) - Number(a.createdAt)
-      }
-    })
-    return copy
-  }, [sort, filtered])
+  const provinceCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const b of bills) {
+      if (b.province) counts[b.province.toUpperCase()] = (counts[b.province.toUpperCase()] ?? 0) + 1
+    }
+    return counts
+  }, [bills])
+
+  function clearAllFilters() {
+    setSearch('')
+    setTypeFilter('All')
+    setAmountMin(null)
+    setAmountMax(null)
+    pickProvince(null)
+    setDueWindow(null)
+    setHousehold('all')
+    setBudget(null)
+  }
+
+  function undoGridPass() {
+    if (!lastPassed) return
+    removeSwipedBillId(lastPassed.id)
+    setPassedIds(prev => prev.filter(id => id !== lastPassed.id))
+    setLastPassed(null)
+  }
 
   const categoryStats = useMemo(() => {
     const realBills = bills.filter(b => !b.isTest && b.status === 'approved')
@@ -273,6 +310,64 @@ export default function HomePage() {
             className="w-24 bg-surface border border-subtle rounded-full px-3 py-2 text-xs text-slate-900"
           />
         </div>
+        <div className="max-w-6xl mx-auto mt-3 flex gap-2 items-center flex-wrap">
+          <label className="flex items-center gap-1.5 text-xs text-slate-500">
+            <Globe className="w-4 h-4 text-primary" />
+            <select
+              aria-label="Region"
+              value={province ?? ''}
+              onChange={e => pickProvince(e.target.value || null)}
+              className="bg-surface border border-subtle rounded-full px-3 py-2 text-xs text-slate-900"
+            >
+              <option value="">All Canada</option>
+              {SUBDIVISIONS.map(s => (
+                <option key={s.code} value={s.code}>
+                  {s.name} ({s.code})
+                </option>
+              ))}
+            </select>
+          </label>
+          <select
+            aria-label="Due date"
+            value={dueWindow ?? ''}
+            onChange={e => setDueWindow((e.target.value || null) as DueWindow)}
+            className="bg-surface border border-subtle rounded-full px-3 py-2 text-xs text-slate-900"
+          >
+            <option value="">Any due date</option>
+            <option value="7">Due in 7 days</option>
+            <option value="30">Due in 30 days</option>
+            <option value="overdue">Overdue</option>
+          </select>
+          <select
+            aria-label="Household size"
+            value={household}
+            onChange={e => setHousehold(e.target.value as HouseholdBucket)}
+            className="bg-surface border border-subtle rounded-full px-3 py-2 text-xs text-slate-900"
+          >
+            <option value="all">Any household</option>
+            <option value="1">Household of 1</option>
+            <option value="2-4">Household 2–4</option>
+            <option value="5+">Household 5+</option>
+          </select>
+          <input
+            type="number"
+            min={0}
+            aria-label="My budget"
+            value={budget ?? ''}
+            onChange={e => {
+              const v = e.target.value === '' ? null : Number(e.target.value)
+              setBudget(v)
+              if (v !== null) setSort('remaining-asc')
+            }}
+            placeholder="My budget $"
+            className="w-28 bg-surface border border-subtle rounded-full px-3 py-2 text-xs text-slate-900"
+          />
+          {(province || dueWindow || household !== 'all' || budget !== null) && (
+            <button onClick={clearAllFilters} className="text-xs font-bold text-primary underline">
+              Clear filters
+            </button>
+          )}
+        </div>
 
         {/* Category Cards — the single category selector (rectangular cards) */}
         {!loading && categoryStats.some(c => c.count > 0) && (
@@ -345,6 +440,26 @@ export default function HomePage() {
 
       {/* Bills View */}
       <div className="max-w-6xl mx-auto p-4">
+        <div className="mb-4 flex flex-wrap gap-2 items-center">
+          <span className="text-xs bg-surface border border-subtle rounded-full px-3 py-2 text-slate-700">
+            <strong>{stats?.approvedCount ?? bills.filter(b => b.status === 'approved').length}</strong> approved bills
+          </span>
+          <span className="text-xs bg-surface border border-subtle rounded-full px-3 py-2 text-slate-700">
+            <strong>{stats?.clearedCount ?? bills.filter(b => b.status === 'paid').length}</strong> cleared
+          </span>
+          <span className="text-xs bg-surface border border-subtle rounded-full px-3 py-2 text-slate-700">
+            <strong>{formatMoney(stats?.totalPaid ?? bills.reduce((s, b) => s + Number(b.amountPaid || 0), 0), 'CAD')}</strong> paid by helpers
+          </span>
+          {province && (
+            <span className="text-xs bg-primary/10 text-primary border border-primary/20 rounded-full px-3 py-2 font-bold">
+              {provinceName(province) ?? province} ({province})
+            </span>
+          )}
+        </div>
+        <div className="mb-5 max-w-xl">
+          <h2 className="text-sm font-bold mb-2">Browse by province</h2>
+          <RegionMap counts={provinceCounts} selected={province} onSelect={pickProvince} />
+        </div>
         {loading ? (
           <div className="text-center py-20 text-slate-400">Loading verified bills...</div>
         ) : sortedBills.length === 0 ? (
@@ -357,12 +472,7 @@ export default function HomePage() {
             </div>
             <div className="mt-4 flex gap-2 justify-center">
               <button
-                onClick={() => {
-                  setSearch('')
-                  setTypeFilter('All')
-                  setAmountMin(null)
-                  setAmountMax(null)
-                }}
+                onClick={clearAllFilters}
                 className="px-4 py-2 bg-surface border border-subtle rounded-full text-sm text-slate-700"
               >
                 Clear Filters
@@ -404,10 +514,22 @@ export default function HomePage() {
                       </span>
                     </div>
                     <div>
-                      <div className="font-bold text-[15px] text-slate-900">{bill.studentName}</div>
+                      <div className="font-bold text-[15px] text-slate-900 flex items-center gap-2">
+                        {bill.studentName}
+                        {left === 0 && <PaidStamp />}
+                      </div>
                       <div className="text-[11px] text-slate-500">
                         {bill.school} • {bill.billId}
                       </div>
+                      {(bill.province || bill.city || bill.dueDate || bill.householdSize) && (
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {[bill.city, bill.province ? `${provinceName(bill.province) ?? bill.province} (${bill.province})` : null]
+                            .filter(Boolean)
+                            .join(' • ')}
+                          {bill.dueDate && ` • Due ${new Date(bill.dueDate).toLocaleDateString()}`}
+                          {bill.householdSize ? ` • Household of ${bill.householdSize}` : ''}
+                        </div>
+                      )}
                     </div>
                     <div className="text-[13px] text-slate-700 line-clamp-3">
                       {bill.description}
@@ -454,12 +576,23 @@ export default function HomePage() {
                         View Evidence
                       </a>
                     )}
+                    {bill.fundraiserUrl && (
+                      <a
+                        href={bill.fundraiserUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-1 text-primary underline text-[11px]"
+                      >
+                        External fundraiser
+                      </a>
+                    )}
                   </div>
                   <div className="p-3 bg-secondary/30 border-t border-subtle flex gap-2">
                     <button
                       onClick={() => {
                         addSwipedBillId(bill.id)
                         setPassedIds(prev => [...prev, bill.id])
+                        setLastPassed(bill)
                       }}
                       className="px-4 bg-pass/10 text-pass border border-pass/30 font-bold rounded-full text-sm flex items-center justify-center gap-1"
                     >
@@ -474,19 +607,28 @@ export default function HomePage() {
                       Swipe to Help
                     </Link>
                     <button
-                      onClick={() =>
-                        navigator.share
-                          ? navigator.share({
-                              title: bill.studentName,
-                              text: bill.description || '',
-                              url: window.location.href,
-                            })
-                          : navigator.clipboard.writeText(window.location.href)
-                      }
-                      className="w-10 h-10 bg-secondary rounded-full flex items-center justify-center"
+                      onClick={() => {
+                        const url = `${window.location.origin}/pay/${bill.id}`
+                        if (navigator.share) {
+                          navigator.share({ title: bill.studentName, text: bill.description || '', url })
+                        } else {
+                          navigator.clipboard.writeText(url)
+                        }
+                      }}
+                      aria-label="Share bill"
+                      className="w-10 h-10 bg-secondary rounded-full flex items-center justify-center shrink-0"
                     >
                       <Share2 className="w-4 h-4" />
                     </button>
+                    <a
+                      href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Help clear this bill: ${bill.description || ''}`)}&url=${encodeURIComponent(`${typeof window !== 'undefined' ? window.location.origin : ''}/pay/${bill.id}`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label="Share to X"
+                      className="w-10 h-10 bg-secondary rounded-full flex items-center justify-center shrink-0 text-xs font-black text-slate-600"
+                    >
+                      X
+                    </a>
                   </div>
                 </div>
               )
@@ -495,8 +637,21 @@ export default function HomePage() {
         )}
       </div>
 
-      <div className="text-center text-[11px] text-slate-500 py-10">
-        BillionaireSwipe • Evidence verified • Test bills hidden • {sortedBills.length} approved bills
+      {lastPassed && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 bg-surface border border-subtle shadow-lg rounded-full px-4 py-2 flex items-center gap-3">
+          <span className="text-xs text-slate-600">Passed {lastPassed.studentName}</span>
+          <button
+            onClick={undoGridPass}
+            className="text-xs font-bold text-primary flex items-center gap-1"
+          >
+            <Undo2 className="w-3.5 h-3.5" /> Undo
+          </button>
+        </div>
+      )}
+
+      <div className="text-center text-[11px] text-slate-500 py-10 space-y-2">
+        <div>BillionaireSwipe • Evidence verified • Test bills hidden • {sortedBills.length} approved bills</div>
+        <TaxNote />
       </div>
     </main>
   )

@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless'
 import type { Bill, BillInput, BillStatus, BillOcrResult } from '@/lib/types'
+import { addPayment } from '@/lib/payments-store'
 
 const DATABASE_URL = process.env.DATABASE_URL
 
@@ -24,6 +25,46 @@ if (DATABASE_URL) {
 // so all the existing mapping code continues to work unchanged.
 function toCamelCase(str: string): string {
   return str.replace(/_([a-z])/g, (_m, letter) => letter.toUpperCase())
+}
+
+// Single source-of-truth mapper: DB row → Bill.
+// Accepts both snake_case (raw SQL * rows) and camelCase (normalizeDbRow output)
+// so all call sites share it. All new fields default to null for old rows.
+function toBill(row: any): Bill {
+  const pick = (...keys: string[]) => {
+    for (const k of keys) if (row[k] !== undefined) return row[k]
+    return undefined
+  }
+  return {
+    id: row.id,
+    billId: pick('billId', 'bill_id'),
+    studentName: pick('studentName', 'student_name'),
+    billType: pick('billType', 'bill_type'),
+    amount: Number(pick('amount')) || 0,
+    amountPaid: Number(pick('amountPaid', 'amount_paid')) || 0,
+    school: pick('school') ?? null,
+    description: pick('description') ?? null,
+    country: pick('country') ?? null,
+    currency: pick('currency') ?? null,
+    status: pick('status') as BillStatus,
+    createdAt: pick('createdAt', 'created_at'),
+    evidenceUrl: pick('evidenceUrl', 'evidence_url') ?? null,
+    evidenceOcr: pick('evidenceOcr', 'evidence_ocr') ?? null,
+    ownerPhone: pick('ownerPhone', 'owner_phone') ?? null,
+    ownerEmail: pick('ownerEmail', 'owner_email') ?? null,
+    isTest: pick('isTest', 'is_test') ?? false,
+    payerName: pick('payerName', 'payer_name') ?? null,
+    payerPhone: pick('payerPhone', 'payer_phone') ?? null,
+    payerEmail: pick('payerEmail', 'payer_email') ?? null,
+    lastPaymentAmount: pick('lastPaymentAmount', 'last_payment_amount') ?? null,
+    lastPaymentAt: pick('lastPaymentAt', 'last_payment_at') ?? null,
+    province: pick('province') ?? null,
+    city: pick('city') ?? null,
+    dueDate: pick('dueDate', 'due_date') ?? null,
+    householdSize: pick('householdSize', 'household_size') ?? null,
+    fundraiserUrl: pick('fundraiserUrl', 'fundraiser_url') ?? null,
+    evidenceHash: pick('evidenceHash', 'evidence_hash') ?? null,
+  } as Bill
 }
 
 function normalizeDbRow(row: any): any {
@@ -57,8 +98,8 @@ export async function writeBillsDb(bills: DBBill[]): Promise<void> {
   try {
     for (const bill of bills) {
       await sql`
-        INSERT INTO bills (id, bill_id, student_name, bill_type, amount, amount_paid, school, description, country, currency, status, created_at, evidence_url, evidence_ocr, owner_phone, is_test, payer_name, payer_phone, payer_email, last_payment_amount, last_payment_at)
-        VALUES (${bill.id}, ${bill.billId}, ${bill.studentName}, ${bill.billType}, ${bill.amount}, ${bill.amountPaid}, ${bill.school}, ${bill.description}, ${bill.country}, ${bill.currency}, ${bill.status}, ${bill.createdAt}, ${bill.evidenceUrl}, ${bill.evidenceOcr ?? null}, ${bill.ownerPhone}, ${bill.isTest}, ${bill.payerName}, ${bill.payerPhone}, ${bill.payerEmail}, ${bill.lastPaymentAmount}, ${bill.lastPaymentAt})
+        INSERT INTO bills (id, bill_id, student_name, bill_type, amount, amount_paid, school, description, country, currency, status, created_at, evidence_url, evidence_ocr, owner_phone, owner_email, is_test, payer_name, payer_phone, payer_email, last_payment_amount, last_payment_at, province, city, due_date, household_size, fundraiser_url, evidence_hash)
+        VALUES (${bill.id}, ${bill.billId}, ${bill.studentName}, ${bill.billType}, ${bill.amount}, ${bill.amountPaid}, ${bill.school}, ${bill.description}, ${bill.country}, ${bill.currency}, ${bill.status}, ${bill.createdAt}, ${bill.evidenceUrl}, ${bill.evidenceOcr ?? null}, ${bill.ownerPhone}, ${bill.ownerEmail ?? null}, ${bill.isTest}, ${bill.payerName}, ${bill.payerPhone}, ${bill.payerEmail}, ${bill.lastPaymentAmount}, ${bill.lastPaymentAt}, ${bill.province ?? null}, ${bill.city ?? null}, ${bill.dueDate ?? null}, ${bill.householdSize ?? null}, ${bill.fundraiserUrl ?? null}, ${bill.evidenceHash ?? null})
         ON CONFLICT (id) DO UPDATE SET
           student_name = EXCLUDED.student_name,
           bill_type = EXCLUDED.bill_type,
@@ -72,12 +113,19 @@ export async function writeBillsDb(bills: DBBill[]): Promise<void> {
           evidence_url = EXCLUDED.evidence_url,
           evidence_ocr = EXCLUDED.evidence_ocr,
           owner_phone = EXCLUDED.owner_phone,
+          owner_email = EXCLUDED.owner_email,
           is_test = EXCLUDED.is_test,
           payer_name = EXCLUDED.payer_name,
           payer_phone = EXCLUDED.payer_phone,
           payer_email = EXCLUDED.payer_email,
           last_payment_amount = EXCLUDED.last_payment_amount,
-          last_payment_at = EXCLUDED.last_payment_at
+          last_payment_at = EXCLUDED.last_payment_at,
+          province = EXCLUDED.province,
+          city = EXCLUDED.city,
+          due_date = EXCLUDED.due_date,
+          household_size = EXCLUDED.household_size,
+          fundraiser_url = EXCLUDED.fundraiser_url,
+          evidence_hash = EXCLUDED.evidence_hash
       `
     }
   } catch {}
@@ -108,12 +156,18 @@ export async function newBillDb(input: BillInput): Promise<DBBill> {
     payerEmail: null,
     lastPaymentAmount: null,
     lastPaymentAt: null,
+    province: input.province ?? null,
+    city: input.city ?? null,
+    dueDate: input.dueDate ?? null,
+    householdSize: input.householdSize ?? null,
+    fundraiserUrl: input.fundraiserUrl ?? null,
+    evidenceHash: input.evidenceHash ?? null,
   }
 
   if (useDb) {
     await sql`
-      INSERT INTO bills (id, bill_id, student_name, bill_type, amount, amount_paid, school, description, country, currency, status, created_at, evidence_url, evidence_ocr, owner_phone, is_test, payer_name, payer_phone, payer_email, last_payment_amount, last_payment_at)
-      VALUES (${bill.id}, ${bill.billId}, ${bill.studentName}, ${bill.billType}, ${bill.amount}, ${bill.amountPaid}, ${bill.school}, ${bill.description}, ${bill.country}, ${bill.currency}, ${bill.status}, ${bill.createdAt}, ${bill.evidenceUrl}, ${bill.evidenceOcr ?? 'null'}, ${bill.ownerPhone}, ${bill.isTest}, ${bill.payerName}, ${bill.payerPhone}, ${bill.payerEmail}, ${bill.lastPaymentAmount}, ${bill.lastPaymentAt})
+      INSERT INTO bills (id, bill_id, student_name, bill_type, amount, amount_paid, school, description, country, currency, status, created_at, evidence_url, evidence_ocr, owner_phone, owner_email, is_test, payer_name, payer_phone, payer_email, last_payment_amount, last_payment_at, province, city, due_date, household_size, fundraiser_url, evidence_hash)
+      VALUES (${bill.id}, ${bill.billId}, ${bill.studentName}, ${bill.billType}, ${bill.amount}, ${bill.amountPaid}, ${bill.school}, ${bill.description}, ${bill.country}, ${bill.currency}, ${bill.status}, ${bill.createdAt}, ${bill.evidenceUrl}, ${bill.evidenceOcr ?? null}, ${bill.ownerPhone}, ${bill.ownerEmail ?? null}, ${bill.isTest}, ${bill.payerName}, ${bill.payerPhone}, ${bill.payerEmail}, ${bill.lastPaymentAmount}, ${bill.lastPaymentAt}, ${bill.province ?? null}, ${bill.city ?? null}, ${bill.dueDate ?? null}, ${bill.householdSize ?? null}, ${bill.fundraiserUrl ?? null}, ${bill.evidenceHash ?? null})
       ON CONFLICT (id) DO NOTHING
     `
   }
@@ -167,6 +221,31 @@ export async function updateBillDb(id: string, patch: Partial<Bill>): Promise<DB
     if (patch.lastPaymentAt !== undefined) {
       updates.push(`last_payment_at = $${valIdx++}`)
       values.push(patch.lastPaymentAt)
+    }
+    // New fields (Phase 0)
+    if (patch.province !== undefined) {
+      updates.push(`province = $${valIdx++}`)
+      values.push(patch.province)
+    }
+    if (patch.city !== undefined) {
+      updates.push(`city = $${valIdx++}`)
+      values.push(patch.city)
+    }
+    if (patch.dueDate !== undefined) {
+      updates.push(`due_date = $${valIdx++}`)
+      values.push(patch.dueDate)
+    }
+    if (patch.householdSize !== undefined) {
+      updates.push(`household_size = $${valIdx++}`)
+      values.push(patch.householdSize)
+    }
+    if (patch.fundraiserUrl !== undefined) {
+      updates.push(`fundraiser_url = $${valIdx++}`)
+      values.push(patch.fundraiserUrl)
+    }
+    if (patch.evidenceHash !== undefined) {
+      updates.push(`evidence_hash = $${valIdx++}`)
+      values.push(patch.evidenceHash)
     }
 
     if (updates.length === 0) return null
@@ -290,32 +369,19 @@ function writeJson(file: string, data: any) {
 export async function readBills(): Promise<Bill[]> {
   if (useDb) {
     const dbBills = await readBillsDb()
-    return dbBills.map(b => ({
-      id: b.id,
-      billId: b.billId,
-      studentName: b.studentName,
-      billType: b.billType,
-      amount: b.amount,
-      amountPaid: b.amountPaid,
-      school: b.school,
-      description: b.description,
-      country: b.country,
-      currency: b.currency,
-      status: b.status as BillStatus,
-      createdAt: b.createdAt,
-      evidenceUrl: b.evidenceUrl,
-      evidenceOcr: b.evidenceOcr ?? null,
-      ownerPhone: b.ownerPhone,
-      ownerEmail: b.ownerEmail ?? null,
-      isTest: b.isTest,
-      payerName: b.payerName,
-      payerPhone: b.payerPhone,
-      payerEmail: b.payerEmail,
-      lastPaymentAmount: b.lastPaymentAmount,
-      lastPaymentAt: b.lastPaymentAt,
-    }))
+    return dbBills.map(toBill)
   }
-  return readJson(BILLS_FILE)
+  const bills = readJson(BILLS_FILE)
+  // JSON fallback: normalize old rows that lack new fields
+  return bills.map((b: any) => ({
+    ...b,
+    province: b.province ?? null,
+    city: b.city ?? null,
+    dueDate: b.dueDate ?? null,
+    householdSize: b.householdSize ?? null,
+    fundraiserUrl: b.fundraiserUrl ?? null,
+    evidenceHash: b.evidenceHash ?? null,
+  }))
 }
 
 export async function writeBills(bills: Bill[]): Promise<void> {
@@ -337,13 +403,19 @@ export async function writeBills(bills: Bill[]): Promise<void> {
         evidenceUrl: b.evidenceUrl,
         evidenceOcr: b.evidenceOcr ?? null,
         ownerPhone: b.ownerPhone,
-        ownerEmail: b.ownerEmail,
+        ownerEmail: b.ownerEmail ?? null,
         isTest: b.isTest,
         payerName: b.payerName,
         payerPhone: b.payerPhone,
         payerEmail: b.payerEmail,
         lastPaymentAmount: b.lastPaymentAmount,
         lastPaymentAt: b.lastPaymentAt,
+        province: b.province ?? null,
+        city: b.city ?? null,
+        dueDate: b.dueDate ?? null,
+        householdSize: b.householdSize ?? null,
+        fundraiserUrl: b.fundraiserUrl ?? null,
+        evidenceHash: b.evidenceHash ?? null,
       }))
     )
   } else {
@@ -380,6 +452,12 @@ export function newBill(input: BillInput): Bill {
     payerEmail: null,
     lastPaymentAmount: null,
     lastPaymentAt: null,
+    province: input.province ?? null,
+    city: input.city ?? null,
+    dueDate: input.dueDate ?? null,
+    householdSize: input.householdSize ?? null,
+    fundraiserUrl: input.fundraiserUrl ?? null,
+    evidenceHash: input.evidenceHash ?? null,
   }
 }
 
@@ -434,30 +512,7 @@ export async function deleteBill(id: string): Promise<boolean> {
 export async function getApprovedBills(): Promise<Bill[]> {
   if (useDb) {
     const dbBills = await getApprovedBillsDb()
-    return dbBills.map(b => ({
-      id: b.id,
-      billId: b.billId,
-      studentName: b.studentName,
-      billType: b.billType,
-      amount: b.amount,
-      amountPaid: b.amountPaid,
-      school: b.school,
-      description: b.description,
-      country: b.country,
-      currency: b.currency,
-      status: b.status as BillStatus,
-      createdAt: b.createdAt,
-      evidenceUrl: b.evidenceUrl,
-      evidenceOcr: b.evidenceOcr ?? null,
-      ownerPhone: b.ownerPhone,
-      ownerEmail: b.ownerEmail ?? null,
-      isTest: b.isTest,
-      payerName: b.payerName,
-      payerPhone: b.payerPhone,
-      payerEmail: b.payerEmail,
-      lastPaymentAmount: b.lastPaymentAmount,
-      lastPaymentAt: b.lastPaymentAt,
-    }))
+    return dbBills.map(toBill)
   }
   const bills = await readBills()
   return bills.filter(b => b.status === 'approved' && !b.isTest)
@@ -467,30 +522,7 @@ export async function getBill(id: string): Promise<Bill | null> {
   if (useDb) {
     const dbBill = await getBillDb(id)
     if (dbBill) {
-      return {
-        id: dbBill.id,
-        billId: dbBill.billId,
-        studentName: dbBill.studentName,
-        billType: dbBill.billType,
-        amount: dbBill.amount,
-        amountPaid: dbBill.amountPaid,
-        school: dbBill.school,
-        description: dbBill.description,
-        country: dbBill.country,
-        currency: dbBill.currency,
-        status: dbBill.status as BillStatus,
-        createdAt: dbBill.createdAt,
-        evidenceUrl: dbBill.evidenceUrl,
-        evidenceOcr: dbBill.evidenceOcr ?? null,
-        ownerPhone: dbBill.ownerPhone,
-        ownerEmail: dbBill.ownerEmail ?? null,
-        isTest: dbBill.isTest,
-        payerName: dbBill.payerName,
-        payerPhone: dbBill.payerPhone,
-        payerEmail: dbBill.payerEmail,
-        lastPaymentAmount: dbBill.lastPaymentAmount,
-        lastPaymentAt: dbBill.lastPaymentAt,
-      }
+      return toBill(dbBill)
     }
     return null
   }
@@ -505,13 +537,43 @@ export async function recordPayment(
   payerPhone?: string | null,
   payerEmail?: string | null
 ): Promise<Bill | null> {
-  if (useDb) {
-    return await recordPaymentDb(id, amount, payerName, payerPhone, payerEmail)
-  }
+  // We always update the bill first. If DB mode succeeds and payments-store is
+  // available, we additionally create a ledger row (best-effort; failure must not
+  // break the bill update per the ledger design requirement).
+  // DB path returns a normalized (camelCase) row; normalize to full Bill shape.
+  const rawResult = useDb
+    ? await recordPaymentDb(id, amount, payerName, payerPhone, payerEmail)
+    : await recordPaymentJson(id, amount, payerName, payerPhone, payerEmail)
+  if (!rawResult) return null
+  const billResult: Bill = useDb ? toBill(rawResult) : rawResult
+
+  // Best-effort: add a ledger row. Never throw — ledger write failure must not
+  // break the bill update (per design). addPayment itself never throws.
+  await addPayment({
+    billId: billResult.id,
+    donorEmail: (payerEmail ?? billResult.payerEmail) ?? null,
+    donorName: (payerName ?? billResult.payerName) ?? null,
+    method: 'manual',
+    grossCents: Math.round(amount * 100),
+    feeCents: 0,
+    netCents: Math.round(amount * 100),
+    status: 'counted',
+  })
+
+  return billResult
+}
+
+// JSON fallback: update bill amountPaid/status (same logic as DB path) and
+// return the updated bill.
+async function recordPaymentJson(
+  id: string,
+  amount: number,
+  payerName?: string | null,
+  payerPhone?: string | null,
+  payerEmail?: string | null
+): Promise<Bill | null> {
   const bill = await getBill(id)
   if (!bill) return null
-  // D3: reject zero/negative/non-finite amounts; cap overpayment at the bill
-  // amount and refuse payments on already-cleared bills.
   if (!Number.isFinite(amount) || amount <= 0) return null
   if (Number(bill.amountPaid || 0) >= Number(bill.amount)) return null
   const paid = Math.min(Number(bill.amountPaid || 0) + Number(amount), Number(bill.amount))

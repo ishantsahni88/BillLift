@@ -81,6 +81,33 @@ export async function notifyContributionReceived(
   return { ok: result.ok }
 }
 
+// Notify bill owner that their bill was fully cleared (paid)
+export async function notifyBillCleared(
+  ownerEmail: string | null,
+  bill: {
+    studentName: string
+    billId: string
+    currency: string
+    amount: number
+    billType: string
+  }
+): Promise<{ ok: boolean }> {
+  if (!ownerEmail || !emailEnabled) return { ok: false }
+
+  const url = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}`
+
+  const result = await sendEmail({
+    to: ownerEmail,
+    subject: `Your bill (${bill.billId}) is fully paid!`,
+    html: `
+      <h2>Your bill is cleared!</h2>
+      <p>Good news — <strong>${bill.studentName}'s ${bill.billType}</strong> bill (${bill.billId}) has been fully funded: <strong>${bill.currency} ${bill.amount}</strong>.</p>
+      <p>Thank you for using BillionaireSwipe. View details: ${url}/pay/${bill.billId}</p>
+    `,
+  })
+  return { ok: result.ok }
+}
+
 // Notify bill owner that their bill was approved/rejected
 export async function notifyBillStatusChanged(
   ownerEmail: string | null,

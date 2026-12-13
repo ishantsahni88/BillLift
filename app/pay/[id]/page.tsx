@@ -15,6 +15,9 @@ import {
 import { formatMoney, progressPercent, maskPhone, normalizeCanadaPhone, evidenceHref } from '@/lib/utils'
 import { addContribution } from '@/lib/storage'
 import { ClearedCelebration } from '@/components/ClearedCelebration'
+import { TaxNote } from '@/components/TaxNote'
+import { PaidStamp } from '@/components/PaidStamp'
+import { provinceName } from '@/lib/regions'
 import type { Bill } from '@/lib/types'
 
 export default function PayPage({
@@ -247,6 +250,15 @@ export default function PayPage({
               <p className="text-sm text-slate-400">
                 {bill.school} • {bill.billId}
               </p>
+              {(bill.province || bill.city || bill.dueDate || bill.householdSize) && (
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {[bill.city, bill.province ? `${provinceName(bill.province) ?? bill.province} (${bill.province})` : null]
+                    .filter(Boolean)
+                    .join(' • ')}
+                  {bill.dueDate && ` • Due ${new Date(bill.dueDate).toLocaleDateString()}`}
+                  {bill.householdSize ? ` • Household of ${bill.householdSize}` : ''}
+                </p>
+              )}
             </div>
             <p className="text-sm text-slate-700">{bill.description}</p>
             <div className="space-y-2">
@@ -289,6 +301,18 @@ export default function PayPage({
                 View Evidence
               </a>
             )}
+            {bill.fundraiserUrl && (
+              <a
+                href={bill.fundraiserUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1 text-primary underline text-sm"
+              >
+                <ExternalLink className="w-3 h-3" />
+                External fundraiser
+              </a>
+            )}
+            {left === 0 && <PaidStamp />}
           </div>
 
           <div className="p-6 border-t border-subtle space-y-3">
@@ -299,6 +323,12 @@ export default function PayPage({
               </div>
             ) : (
               <>
+                <button
+                  onClick={() => setAmount(left)}
+                  className="w-full py-3 rounded-xl text-sm font-black bg-pay/10 text-pay border border-pay/30"
+                >
+                  Pay it off — {formatMoney(left, bill.currency)} remaining
+                </button>
                 <div className="grid grid-cols-3 gap-2">
                   {[50, 100, 250].map(amt => (
                     <button
@@ -371,6 +401,7 @@ export default function PayPage({
                     ? 'Processing...'
                     : `Contribute ${amount > 0 ? formatMoney(amount, bill.currency) : ''}`}
                 </button>
+                <TaxNote className="text-center" />
                 {stripeEnabled && (
                   <div className="text-[10px] text-slate-500 text-center flex items-center justify-center gap-1">
                     <ExternalLink className="w-3 h-3" />
@@ -396,20 +427,27 @@ export default function PayPage({
                 Cancel
               </a>
               <button
-                onClick={() =>
-                  navigator.share
-                    ? navigator.share({
-                        title: bill.studentName,
-                        text: bill.description,
-                        url: window.location.href,
-                      })
-                    : navigator.clipboard.writeText(window.location.href)
-                }
+                onClick={() => {
+                  const url = `${window.location.origin}/pay/${bill.id}`
+                  if (navigator.share) {
+                    navigator.share({ title: bill.studentName, text: bill.description, url })
+                  } else {
+                    navigator.clipboard.writeText(url)
+                  }
+                }}
                 className="flex-1 bg-subtle/50 py-3 rounded-xl text-sm text-slate-500 flex items-center justify-center gap-1"
               >
                 <Share2 className="w-4 h-4" />
                 Share
               </button>
+              <a
+                href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Help clear this bill: ${bill.description}`)}&url=${encodeURIComponent(`${typeof window !== 'undefined' ? window.location.origin : ''}/pay/${bill.id}`)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex-1 bg-subtle/50 py-3 rounded-xl text-sm text-slate-500 flex items-center justify-center"
+              >
+                Share to X
+              </a>
             </div>
           </div>
         </div>

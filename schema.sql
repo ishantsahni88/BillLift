@@ -23,11 +23,52 @@ CREATE TABLE IF NOT EXISTS bills (
   payer_phone TEXT,
   payer_email TEXT,
   last_payment_amount NUMERIC(12,2),
-  last_payment_at TIMESTAMPTZ
+  last_payment_at TIMESTAMPTZ,
+  province TEXT,
+  city TEXT,
+  due_date TEXT,
+  household_size INT,
+  fundraiser_url TEXT,
+  evidence_hash TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_bills_status ON bills(status);
 CREATE INDEX IF NOT EXISTS idx_bills_created ON bills(created_at DESC);
+
+-- Idempotent migrations for databases created before Phase 0 (safe to re-run)
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS province TEXT;
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS city TEXT;
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS due_date TEXT;
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS household_size INT;
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS fundraiser_url TEXT;
+ALTER TABLE bills ADD COLUMN IF NOT EXISTS evidence_hash TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_bills_province ON bills(province);
+CREATE INDEX IF NOT EXISTS idx_bills_evidence_hash ON bills(evidence_hash);
+
+-- Payments ledger (authoritative record of every contribution)
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  bill_id TEXT NOT NULL REFERENCES bills(id),
+  donor_user_id TEXT,
+  donor_email TEXT,
+  donor_name TEXT,
+  method TEXT NOT NULL DEFAULT 'manual' CHECK (method IN ('stripe', 'venmo', 'manual')),
+  gross_cents INT NOT NULL DEFAULT 0,
+  fee_cents INT NOT NULL DEFAULT 0,
+  net_cents INT NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'counted' CHECK (status IN ('counted', 'pending', 'rejected')),
+  stripe_session_id TEXT,
+  cart_id TEXT,
+  proof_url TEXT,
+  confirm_deadline TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  confirmed_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_payments_bill ON payments(bill_id);
+-- Webhook idempotency: one ledger row per (Stripe session, bill)
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_stripe_bill ON payments(stripe_session_id, bill_id);
 
 -- Seed data (idempotent)
 INSERT INTO bills (id, bill_id, student_name, bill_type, amount, amount_paid, school, description, country, currency, status, created_at, evidence_url, owner_phone, is_test)

@@ -7,6 +7,7 @@ import {
   getSwipedBillIds,
   addSwipedBillId,
   clearSwipedBillIds,
+  removeSwipedBillId,
 } from '@/lib/storage'
 
 const mockLocalStorage = (() => {
@@ -149,5 +150,29 @@ describe('swiped bill ids', () => {
     clearSwipedBillIds()
 
     expect(getSwipedBillIds()).toEqual([])
+  })
+
+  it('removeSwipedBillId undoes a pass', () => {
+    addSwipedBillId('bill-1')
+    addSwipedBillId('bill-2')
+    removeSwipedBillId('bill-2')
+    expect(getSwipedBillIds()).toEqual(['bill-1'])
+  })
+
+  it('prunes entries from before today (next-day refill)', () => {
+    const yesterday = new Date()
+    yesterday.setDate(yesterday.getDate() - 1)
+    yesterday.setHours(23, 59, 0, 0)
+    localStorage.setItem(
+      'swipedebt_swiped',
+      JSON.stringify([{ id: 'old-bill', at: yesterday.toISOString() }])
+    )
+    addSwipedBillId('today-bill')
+    expect(getSwipedBillIds()).toEqual(['today-bill'])
+  })
+
+  it('migrates legacy string[] format as today entries', () => {
+    localStorage.setItem('swipedebt_swiped', JSON.stringify(['legacy-1', 'legacy-2']))
+    expect(getSwipedBillIds()).toEqual(['legacy-1', 'legacy-2'])
   })
 })

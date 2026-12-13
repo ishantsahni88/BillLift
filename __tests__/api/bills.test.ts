@@ -148,6 +148,7 @@ describe('PATCH /api/bills/[id] recordPayment validation (D3)', () => {
 
 describe('POST /api/bills', () => {
   beforeEach(() => {
+    jest.clearAllMocks()
     ;(addBill as jest.Mock).mockImplementation(async input => ({
       id: 'bill-new',
       ...input,
@@ -181,6 +182,67 @@ describe('POST /api/bills', () => {
     expect(res.status).toBe(400)
     const data = await res.json()
     expect(data.error).toMatch(/Missing required field/)
+  })
+
+  it('rejects bills over the $1,000 cap for new posts', async () => {
+    const req = new Request('http://localhost/api/bills', {
+      method: 'POST',
+      body: JSON.stringify({
+        studentName: 'Test User',
+        amount: 1500,
+        school: 'Test School',
+        description: 'Over the cap description',
+      }),
+    })
+    const res = await POST(req)
+    expect(res.status).toBe(400)
+    const data = await res.json()
+    expect(data.error).toMatch(/1,000/)
+    expect(addBill).not.toHaveBeenCalled()
+  })
+
+  it('rejects a duplicate evidence hash with 409', async () => {
+    ;(readBills as jest.Mock).mockResolvedValue([{ id: 'bill-x', evidenceHash: 'abc123' }])
+    const req = new Request('http://localhost/api/bills', {
+      method: 'POST',
+      body: JSON.stringify({
+        studentName: 'Test User',
+        amount: 100,
+        school: 'Test School',
+        description: 'Duplicate evidence bill',
+        evidenceHash: 'abc123',
+      }),
+    })
+    const res = await POST(req)
+    expect(res.status).toBe(409)
+    expect(addBill).not.toHaveBeenCalled()
+  })
+
+  it('passes through province/city/due/household/fundraiser fields', async () => {
+    const req = new Request('http://localhost/api/bills', {
+      method: 'POST',
+      body: JSON.stringify({
+        studentName: 'Test User',
+        amount: 100,
+        school: 'Test School',
+        description: 'Fields passthrough bill',
+        province: 'on',
+        city: 'Toronto',
+        dueDate: '2027-01-15',
+        householdSize: 4,
+        fundraiserUrl: 'https://example.com/fundraiser',
+        ownerEmail: 'owner@example.com',
+      }),
+    })
+    const res = await POST(req)
+    expect(res.status).toBe(201)
+    const input = (addBill as jest.Mock).mock.calls.at(-1)[0]
+    expect(input.province).toBe('ON')
+    expect(input.city).toBe('Toronto')
+    expect(input.dueDate).toBe('2027-01-15')
+    expect(input.householdSize).toBe(4)
+    expect(input.fundraiserUrl).toBe('https://example.com/fundraiser')
+    expect(input.ownerEmail).toBe('owner@example.com')
   })
 
   it('rejects empty description', async () => {

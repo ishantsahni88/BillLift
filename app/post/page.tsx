@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Upload, X, AlertTriangle, CheckCircle, FileImage, Phone } from 'lucide-react'
 import { normalizeCanadaPhone } from '@/lib/utils'
+import { SUBDIVISIONS } from '@/lib/regions'
 
 const BILL_TYPES = [
   'School fees',
@@ -41,6 +42,7 @@ export default function PostBillPage() {
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [evidenceUrl, setEvidenceUrl] = useState<string>('')
+  const [evidenceHash, setEvidenceHash] = useState<string>('')
   const [preview, setPreview] = useState<string>('')
   const [error, setError] = useState('')
   const [ocrText, setOcrText] = useState('')
@@ -55,6 +57,11 @@ export default function PostBillPage() {
     description: '',
     owner_phone: '',
     owner_email: '',
+    province: '',
+    city: '',
+    due_date: '',
+    household_size: '',
+    fundraiser_url: '',
   })
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -77,6 +84,7 @@ export default function PostBillPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Upload failed')
       setEvidenceUrl(data.url)
+      setEvidenceHash(data.hash ?? '')
       setPreview(file.type === 'application/pdf' ? 'pdf' : URL.createObjectURL(file))
       // Run OCR after successful upload
       runOcr(file)
@@ -114,6 +122,7 @@ export default function PostBillPage() {
 
   function removeEvidence() {
     setEvidenceUrl('')
+    setEvidenceHash('')
     setPreview('')
     setOcrText('')
     setOcrConfidence(0)
@@ -135,8 +144,8 @@ export default function PostBillPage() {
       setError('Enter valid CAD amount - e.g. 100 not 10000')
       return
     }
-    if (amountNum > 100000) {
-      setError('Amount too high - max CAD 100k')
+    if (amountNum > 1000) {
+      setError('Amount too high - max $1,000 CAD per bill')
       return
     }
     if (!form.school.trim()) {
@@ -172,8 +181,15 @@ export default function PostBillPage() {
           school: form.school.trim(),
           description: form.description.trim(),
           ownerPhone: cleanPhone,
+          ownerEmail: form.owner_email.trim() || null,
           evidenceUrl,
+          evidenceHash: evidenceHash || null,
           evidenceOcr: ocrText ? { text: ocrText, confidence: ocrConfidence, extracted: extractOcrData(ocrText, ocrConfidence) } : null,
+          province: form.province || null,
+          city: form.city.trim() || null,
+          dueDate: form.due_date || null,
+          householdSize: form.household_size ? Number(form.household_size) : null,
+          fundraiserUrl: form.fundraiser_url.trim() || null,
         }),
       })
       const data = await res.json()
@@ -190,6 +206,7 @@ export default function PostBillPage() {
     form.student_name &&
     form.bill_id &&
     Number(form.amount) >= 1 &&
+    Number(form.amount) <= 1000 &&
     form.school &&
     form.description.length >= 10 &&
     cleanPreviewPhone.length >= 11 &&
@@ -267,6 +284,64 @@ export default function PostBillPage() {
               onChange={e => setForm({ ...form, amount: e.target.value })}
               placeholder="$CAD e.g. 100"
               min={1}
+              max={1000}
+              className="w-full mt-1 bg-surface border border-subtle rounded-xl px-3 py-3 text-sm text-slate-900"
+            />
+            <p className="text-[10px] text-slate-500 mt-1">Max $1,000 per bill (CAD)</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-[11px] text-slate-400">Province / Territory</label>
+              <select
+                value={form.province}
+                onChange={e => setForm({ ...form, province: e.target.value })}
+                className="w-full mt-1 bg-surface border border-subtle rounded-xl px-3 py-3 text-sm text-slate-900"
+              >
+                <option value="">Select region</option>
+                {SUBDIVISIONS.map(s => (
+                  <option key={s.code} value={s.code}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-[11px] text-slate-400">City</label>
+              <input
+                value={form.city}
+                onChange={e => setForm({ ...form, city: e.target.value })}
+                placeholder="City (optional)"
+                className="w-full mt-1 bg-surface border border-subtle rounded-xl px-3 py-3 text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] text-slate-400">Due date</label>
+              <input
+                type="date"
+                value={form.due_date}
+                onChange={e => setForm({ ...form, due_date: e.target.value })}
+                className="w-full mt-1 bg-surface border border-subtle rounded-xl px-3 py-3 text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] text-slate-400">Household size</label>
+              <input
+                type="number"
+                min={1}
+                value={form.household_size}
+                onChange={e => setForm({ ...form, household_size: e.target.value })}
+                placeholder="e.g. 4 (optional)"
+                className="w-full mt-1 bg-surface border border-subtle rounded-xl px-3 py-3 text-sm text-slate-900"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="text-[11px] text-slate-400">Fundraiser link (optional)</label>
+            <input
+              type="url"
+              value={form.fundraiser_url}
+              onChange={e => setForm({ ...form, fundraiser_url: e.target.value })}
+              placeholder="https://… (GoFundMe, etc.)"
               className="w-full mt-1 bg-surface border border-subtle rounded-xl px-3 py-3 text-sm text-slate-900"
             />
           </div>

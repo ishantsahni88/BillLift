@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { getBill, recordPayment } from '@/lib/store'
+import { notifyContributionReceived, notifyBillCleared } from '@/lib/notifications'
 
 export const dynamic = 'force-dynamic'
 
@@ -50,8 +51,25 @@ export async function POST(req: Request) {
         const amount = session.amount_total ? session.amount_total / 100 : 0
         const bill = await getBill(billId)
         if (bill) {
-          await recordPayment(billId, amount, payerName, null, payerEmail)
+          const updated = await recordPayment(billId, amount, payerName, null, payerEmail)
           console.log(`Payment recorded for bill ${billId}: ${amount}`)
+          // Poster notification (Phase 1): previously only the manual PATCH
+          // path notified. Fire-and-forget so email failure can't break the webhook.
+          if (updated?.ownerEmail) {
+            const noteBill = {
+              studentName: updated.studentName,
+              billId: updated.billId,
+              currency: updated.currency,
+              amountPaid: Number(updated.amountPaid || 0),
+              amount: Number(updated.amount),
+              billType: updated.billType,
+            }
+            if (updated.status === 'paid') {
+              void notifyBillCleared(updated.ownerEmail, noteBill)
+            } else {
+              void notifyContributionReceived(updated.ownerEmail, noteBill, payerName, amount)
+            }
+          }
         }
       }
     }
