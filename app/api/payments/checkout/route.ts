@@ -19,7 +19,10 @@ export async function POST(req: Request) {
 
   const amount = Number(body.amount)
   const left = Math.max(0, Number(bill.amount) - Number(bill.amountPaid || 0))
-  if (amount <= 0 || amount > left) {
+  if (left <= 0) {
+    return NextResponse.json({ error: 'This bill is already fully funded' }, { status: 400 })
+  }
+  if (!Number.isFinite(amount) || amount <= 0 || amount > left) {
     return NextResponse.json({ error: `Amount must be between 1 and ${left}` }, { status: 400 })
   }
 

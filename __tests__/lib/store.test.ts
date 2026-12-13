@@ -82,7 +82,15 @@ describe('newBill', () => {
     expect(b.payerName).toBeNull()
     expect(b.country).toBe('CA')
     expect(b.currency).toBe('CAD')
+    // User-entered reference ID is preserved (D5); internal id stays generated
+    expect(b.billId).toBe('CA-TEST-001')
+    expect(b.id).toMatch(/^bill-CA-\d{6}$/)
+  })
+
+  it('generates a billId when no reference is provided', () => {
+    const b = newBill({ ...billInput, billId: '' })
     expect(b.billId).toMatch(/^CA-\d{6}$/)
+    expect(b.id).toBe(`bill-${b.billId}`)
   })
 })
 
@@ -98,6 +106,16 @@ describe('addBill', () => {
     const found = await getBill(added.id)
     expect(found).not.toBeNull()
     expect(found?.studentName).toBe('Test Student')
+  })
+
+  it('dedupes a repeated user reference ID (D5, bill_id is UNIQUE)', async () => {
+    const fs = require('fs')
+    fs.writeFileSync(
+      '.data/bills.json',
+      JSON.stringify([makeBill({ id: 'bill-existing', billId: 'CA-TEST-001' })], null, 2)
+    )
+    const added = await addBill({ ...billInput })
+    expect(added.billId).toBe('CA-TEST-001-2')
   })
 
   it('getBill returns null for missing bill', async () => {
@@ -192,6 +210,58 @@ describe('recordPayment', () => {
     const updated = await recordPayment('bill-pay-2', 300, 'Donor')
     expect(updated?.amountPaid).toBe(300)
     expect(updated?.status).toBe('approved')
+  })
+
+  it('rejects zero, negative and non-finite amounts without mutating the bill (D3)', async () => {
+    const fs = require('fs')
+    fs.writeFileSync(
+      '.data/bills.json',
+      JSON.stringify(
+        [makeBill({ id: 'bill-pay-3', amount: 1000, amountPaid: 200, status: 'approved' })],
+        null,
+        2
+      )
+    )
+
+    expect(await recordPayment('bill-pay-3', 0)).toBeNull()
+    expect(await recordPayment('bill-pay-3', -100)).toBeNull()
+    expect(await recordPayment('bill-pay-3', NaN)).toBeNull()
+
+    const check = await getBill('bill-pay-3')
+    expect(check?.amountPaid).toBe(200)
+    expect(check?.status).toBe('approved')
+  })
+
+  it('caps overpayment at the bill amount (D3)', async () => {
+    const fs = require('fs')
+    fs.writeFileSync(
+      '.data/bills.json',
+      JSON.stringify(
+        [makeBill({ id: 'bill-pay-4', amount: 500, amountPaid: 200, status: 'approved' })],
+        null,
+        2
+      )
+    )
+
+    const updated = await recordPayment('bill-pay-4', 9999, 'Donor')
+    expect(updated?.amountPaid).toBe(500)
+    expect(updated?.status).toBe('paid')
+  })
+
+  it('does not pay a bill that is already fully paid (D3)', async () => {
+    const fs = require('fs')
+    fs.writeFileSync(
+      '.data/bills.json',
+      JSON.stringify(
+        [makeBill({ id: 'bill-pay-5', amount: 500, amountPaid: 500, status: 'paid' })],
+        null,
+        2
+      )
+    )
+
+    expect(await recordPayment('bill-pay-5', 10)).toBeNull()
+    const check = await getBill('bill-pay-5')
+    expect(check?.amountPaid).toBe(500)
   })
 })
 

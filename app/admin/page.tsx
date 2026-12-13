@@ -87,7 +87,8 @@ export default function AdminPage() {
   async function fetchBills() {
     setLoading(true)
     try {
-      const res = await fetch('/api/bills')
+      // D1: admin needs pending/rejected too (route gates this to authed admin)
+      const res = await fetch('/api/bills?include_pending=1')
       const data = await res.json()
       setBills(data.bills ?? [])
     } catch {

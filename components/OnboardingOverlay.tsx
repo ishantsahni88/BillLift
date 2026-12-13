@@ -5,17 +5,14 @@ import { useState, useEffect } from 'react'
 const FIRST_RUN = 'swipedebt_first_run'
 
 export function OnboardingOverlay() {
-  const [isFirstRun, setIsFirstRun] = useState(true)
+  const [isFirstRun, setIsFirstRun] = useState(false)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const ran = window.localStorage.getItem(FIRST_RUN)
-    if (!ran) {
-      window.localStorage.setItem(FIRST_RUN, '1')
-      setIsFirstRun(true)
-    } else {
-      setIsFirstRun(false)
-    }
+    // D4: only READ the flag here. It is set in handleOnboard on dismiss, so
+    // first-time visitors actually see the overlay (and returning visitors
+    // never get a flash of it).
+    setIsFirstRun(!window.localStorage.getItem(FIRST_RUN))
   }, [])
 
   const handleOnboard = () => {

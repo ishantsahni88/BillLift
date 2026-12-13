@@ -138,7 +138,11 @@ export default function PayPage({
       })
       setBill(data.bill)
       setMessage(`Contributed ${formatMoney(amt, bill.currency)}! Thank you.`)
-      setSuccess({ open: true, amount: amt, currency: bill.currency })
+      // D2: the "Bill Cleared" celebration is only for bills actually cleared;
+      // partial gifts keep just the inline thank-you above.
+      if (Number(data.bill.amountPaid || 0) >= Number(data.bill.amount)) {
+        setSuccess({ open: true, amount: amt, currency: bill.currency })
+      }
       setAmount(0)
       setPayerName('')
       setPayerPhone('')
@@ -171,11 +175,14 @@ export default function PayPage({
               setBill(data.bill)
               setMessage('Payment received! Thank you for your contribution.')
               const shown = pendingAmt > 0 ? pendingAmt : currentPaid - (initialPaid ?? 0)
-              setSuccess({
-                open: true,
-                amount: shown,
-                currency: data.bill.currency || 'CAD',
-              })
+              // D2: celebrate only when the bill is actually cleared
+              if (currentPaid >= Number(data.bill.amount)) {
+                setSuccess({
+                  open: true,
+                  amount: shown,
+                  currency: data.bill.currency || 'CAD',
+                })
+              }
               sessionStorage.removeItem('bl_pending_' + id)
               sessionStorage.removeItem('bl_initial_paid_' + id)
               clearInterval(poll)
@@ -354,15 +361,6 @@ export default function PayPage({
                     {message}
                   </div>
                 )}
-                {success.open && (
-                  <ClearedCelebration
-                    open={success.open}
-                    title={bill?.studentName || 'Bill'}
-                    amount={success.amount}
-                    currency={success.currency}
-                    onClose={() => setSuccess({ open: false, amount: 0, currency: 'CAD' })}
-                  />
-                )}
                 <button
                   onClick={handleContribute}
                   disabled={contributing || !amount || amount <= 0}
@@ -380,6 +378,15 @@ export default function PayPage({
                   </div>
                 )}
               </>
+            )}
+            {success.open && (
+              <ClearedCelebration
+                open={success.open}
+                title={bill?.studentName || 'Bill'}
+                amount={success.amount}
+                currency={success.currency}
+                onClose={() => setSuccess({ open: false, amount: 0, currency: 'CAD' })}
+              />
             )}
             <div className="flex gap-2">
               <a

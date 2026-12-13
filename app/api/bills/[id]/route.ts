@@ -21,6 +21,26 @@ export async function PATCH(req: Request, ctx: RouteContext) {
 
   // Payment recording is public (anyone can donate)
   if (typeof patch.recordPayment === 'number') {
+    // D3: validate amount server-side before recording anything.
+    const amt = patch.recordPayment
+    if (!Number.isFinite(amt) || amt <= 0) {
+      return NextResponse.json({ error: 'Invalid amount' }, { status: 400 })
+    }
+    const existing = await getBill(id)
+    if (!existing) return NextResponse.json({ error: 'Bill not found' }, { status: 404 })
+    const remaining = Math.max(
+      0,
+      Number(existing.amount) - Number(existing.amountPaid || 0)
+    )
+    if (remaining <= 0) {
+      return NextResponse.json({ error: 'This bill is already fully funded' }, { status: 400 })
+    }
+    if (amt > remaining) {
+      return NextResponse.json(
+        { error: `Amount exceeds remaining balance of ${remaining}` },
+        { status: 400 }
+      )
+    }
     const bill = await recordPayment(
       id,
       patch.recordPayment,

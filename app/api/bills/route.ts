@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server'
 import { getApprovedBills, addBill, readBills } from '@/lib/store'
+import { isAdminAuthed } from '@/lib/auth'
 import type { BillInput } from '@/lib/types'
 
 export async function GET(req: Request) {
   const url = new URL(req.url)
-  const includePending = url.searchParams.get('include_pending') === '1'
+  // D1: pending/all bills (incl. owner contact details) are admin-only.
+  // Unauthenticated callers always get the approved public feed.
+  const includePending =
+    url.searchParams.get('include_pending') === '1' && isAdminAuthed()
   const bills = includePending ? await readBills() : await getApprovedBills()
   return NextResponse.json({ bills })
 }

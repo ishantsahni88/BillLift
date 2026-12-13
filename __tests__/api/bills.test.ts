@@ -2,14 +2,29 @@
  * @jest-environment node
  */
 import { GET, POST } from '@/app/api/bills/route'
+import { PATCH } from '@/app/api/bills/[id]/route'
 
 jest.mock('@/lib/store', () => ({
   getApprovedBills: jest.fn(),
   readBills: jest.fn(),
   addBill: jest.fn(),
+  getBill: jest.fn(),
+  updateBill: jest.fn(),
+  deleteBill: jest.fn(),
+  recordPayment: jest.fn(),
 }))
 
-import { getApprovedBills, readBills, addBill } from '@/lib/store'
+jest.mock('@/lib/notifications', () => ({
+  notifyBillStatusChanged: jest.fn(),
+  notifyContributionReceived: jest.fn(),
+}))
+
+const mockIsAdminAuthed = jest.fn()
+jest.mock('@/lib/auth', () => ({
+  isAdminAuthed: () => mockIsAdminAuthed(),
+}))
+
+import { getApprovedBills, readBills, addBill, getBill, recordPayment } from '@/lib/store'
 
 const mockApproved = [
   {
@@ -37,6 +52,8 @@ const mockAll = [
 
 describe('GET /api/bills', () => {
   beforeEach(() => {
+    jest.clearAllMocks()
+    mockIsAdminAuthed.mockReturnValue(false)
     ;(getApprovedBills as jest.Mock).mockResolvedValue(mockApproved)
     ;(readBills as jest.Mock).mockResolvedValue(mockAll)
   })
@@ -49,12 +66,83 @@ describe('GET /api/bills', () => {
     expect(getApprovedBills).toHaveBeenCalled()
   })
 
-  it('returns all bills when include_pending=1', async () => {
+  it('returns all bills when include_pending=1 and caller is authed admin (D1)', async () => {
+    mockIsAdminAuthed.mockReturnValue(true)
     const res = await GET(new Request('http://localhost/api/bills?include_pending=1'))
     const data = await res.json()
     expect(res.status).toBe(200)
     expect(data.bills).toHaveLength(2)
     expect(readBills).toHaveBeenCalled()
+  })
+
+  it('ignores include_pending=1 for unauthenticated callers (D1)', async () => {
+    const res = await GET(new Request('http://localhost/api/bills?include_pending=1'))
+    const data = await res.json()
+    expect(res.status).toBe(200)
+    expect(data.bills).toHaveLength(1)
+    expect(readBills).not.toHaveBeenCalled()
+  })
+})
+
+describe('PATCH /api/bills/[id] recordPayment validation (D3)', () => {
+  const bill = {
+    id: 'bill-1',
+    billId: 'CA-1',
+    studentName: 'Maya',
+    status: 'approved',
+    amount: 500,
+    amountPaid: 200,
+    currency: 'CAD',
+    ownerEmail: null,
+  }
+  const patch = (body: unknown) =>
+    PATCH(
+      new Request('http://localhost/api/bills/bill-1', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      { params: { id: 'bill-1' } }
+    )
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    ;(getBill as jest.Mock).mockResolvedValue(bill)
+    ;(recordPayment as jest.Mock).mockResolvedValue({ ...bill, amountPaid: 300 })
+  })
+
+  it('accepts a valid partial payment', async () => {
+    const res = await patch({ recordPayment: 100, payerName: 'Donor' })
+    expect(res.status).toBe(200)
+    expect(recordPayment).toHaveBeenCalledWith('bill-1', 100, 'Donor', undefined, undefined)
+  })
+
+  it('rejects payment exceeding the remaining balance', async () => {
+    const res = await patch({ recordPayment: 301 })
+    expect(res.status).toBe(400)
+    const data = await res.json()
+    expect(data.error).toMatch(/remaining/i)
+    expect(recordPayment).not.toHaveBeenCalled()
+  })
+
+  it('rejects zero and negative amounts', async () => {
+    expect((await patch({ recordPayment: 0 })).status).toBe(400)
+    expect((await patch({ recordPayment: -50 })).status).toBe(400)
+    expect(recordPayment).not.toHaveBeenCalled()
+  })
+
+  it('rejects payment on an already fully funded bill', async () => {
+    ;(getBill as jest.Mock).mockResolvedValue({ ...bill, amountPaid: 500, status: 'paid' })
+    const res = await patch({ recordPayment: 10 })
+    expect(res.status).toBe(400)
+    expect(recordPayment).not.toHaveBeenCalled()
+  })
+
+  it('returns 404 for a missing bill', async () => {
+    ;(getBill as jest.Mock).mockResolvedValue(null)
+    const res = await patch({ recordPayment: 10 })
+    expect(res.status).toBe(404)
+    expect(recordPayment).not.toHaveBeenCalled()
   })
 })
 

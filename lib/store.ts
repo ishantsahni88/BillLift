@@ -219,17 +219,20 @@ export async function recordPaymentDb(
   payerEmail?: string | null
 ): Promise<DBBill | null> {
   if (!useDb) return null
+  // D3: never accept zero/negative/non-finite payments; cap at bill amount
+  // (protects the Stripe webhook from over-applying on races).
+  if (!Number.isFinite(amount) || amount <= 0) return null
   try {
     const rows = await sql`
       UPDATE bills
-      SET amount_paid = amount_paid + ${amount},
+      SET amount_paid = LEAST(amount_paid + ${amount}, amount),
           payer_name = COALESCE(${payerName}, payer_name),
           payer_phone = COALESCE(${payerPhone}, payer_phone),
           payer_email = COALESCE(${payerEmail}, payer_email),
           last_payment_amount = ${amount},
           last_payment_at = NOW(),
-          status = CASE WHEN amount_paid + ${amount} >= amount THEN 'paid' ELSE status END
-      WHERE id = ${id}
+          status = CASE WHEN LEAST(amount_paid + ${amount}, amount) >= amount THEN 'paid' ELSE status END
+      WHERE id = ${id} AND amount_paid < amount
       RETURNING *
     `
     const row = rows[0]
@@ -349,9 +352,13 @@ export async function writeBills(bills: Bill[]): Promise<void> {
 }
 
 export function newBill(input: BillInput): Bill {
-  const billId = `CA-${Date.now().toString().slice(-6)}`
+  const generated = `CA-${Date.now().toString().slice(-6)}`
+  // Preserve the user-entered bill/reference ID as the display reference (D5);
+  // the internal id always stays the generated, URL-safe one.
+  const ref = (input.billId ?? '').trim()
+  const billId = ref ? ref.slice(0, 64) : generated
   return {
-    id: `bill-${billId}`,
+    id: `bill-${generated}`,
     billId,
     studentName: input.studentName,
     billType: input.billType ?? 'General Bill',
@@ -379,6 +386,12 @@ export function newBill(input: BillInput): Bill {
 export async function addBill(input: BillInput): Promise<Bill> {
   const bill = newBill(input)
   const bills = await readBills()
+  // bill_id is UNIQUE in the DB (D5) — suffix a repeated user reference.
+  if (bills.some(b => b.billId === bill.billId)) {
+    let n = 2
+    while (bills.some(b => b.billId === `${bill.billId}-${n}`)) n++
+    bill.billId = `${bill.billId}-${n}`
+  }
   bills.unshift(bill)
   await writeBills(bills)
   return bill
@@ -497,7 +510,11 @@ export async function recordPayment(
   }
   const bill = await getBill(id)
   if (!bill) return null
-  const paid = Number(bill.amountPaid || 0) + Number(amount)
+  // D3: reject zero/negative/non-finite amounts; cap overpayment at the bill
+  // amount and refuse payments on already-cleared bills.
+  if (!Number.isFinite(amount) || amount <= 0) return null
+  if (Number(bill.amountPaid || 0) >= Number(bill.amount)) return null
+  const paid = Math.min(Number(bill.amountPaid || 0) + Number(amount), Number(bill.amount))
   const cleared = paid >= Number(bill.amount)
   return updateBill(id, {
     amountPaid: Math.round(paid * 100) / 100,
