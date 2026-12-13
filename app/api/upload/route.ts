@@ -82,9 +82,19 @@ export async function POST(req: Request) {
   // SHA-256 hash — duplicate-image substrate (compared server-side at post time)
   const hash = createHash('sha256').update(buffer).digest('hex')
 
-  // UUID prefix for collision-resistant filenames
-  const safeName = file.name.replace(/[^\w.-]+/g, '_').slice(0, 50)
-  const fileName = `${randomUUID()}_${safeName}`
+  // Filename is fully server-generated: UUID + extension derived from the
+  // magic-byte-verified MIME type. Never reuse the client-supplied name —
+  // a JPEG polyglot named `x.html` must not be stored/served as HTML.
+  const EXT_BY_TYPE: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/jpg': 'jpg',
+    'image/png': 'png',
+    'application/pdf': 'pdf',
+    'video/mp4': 'mp4',
+    'video/webm': 'webm',
+  }
+  const ext = EXT_BY_TYPE[file.type] ?? 'bin'
+  const fileName = `${randomUUID()}.${ext}`
   const dirName = KIND_DIRS[kind]
   const dir = path.join(UPLOAD_DIR, dirName)
 

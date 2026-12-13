@@ -128,6 +128,15 @@ export async function addPayment(input: PaymentInput): Promise<Payment | null> {
   }
 }
 
+/** True when a ledger row already exists for this Stripe session + bill (webhook replay guard). */
+export async function paymentExistsForSession(
+  stripeSessionId: string,
+  billId: string
+): Promise<boolean> {
+  const all = await readPayments()
+  return all.some(p => p.stripeSessionId === stripeSessionId && p.billId === billId)
+}
+
 /** Total cents counted (actually received) across all payments. */
 export async function totalCountedCents(): Promise<number> {
   const counted = await listCountedPayments()

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { readFileSync } from 'fs'
 import path from 'path'
+import { isAdminAuthed, isAdminBearer } from '@/lib/auth'
 
 export async function GET() {
   return NextResponse.json({
@@ -9,7 +10,12 @@ export async function GET() {
   })
 }
 
-export async function POST() {
+export async function POST(req: Request) {
+  // Re-running schema.sql is a privileged operation: require the admin
+  // session cookie or `Authorization: Bearer <ADMIN_PASSWORD>` (for curl).
+  if (!isAdminAuthed() && !isAdminBearer(req)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
   const DATABASE_URL = process.env.DATABASE_URL
   if (!DATABASE_URL) {
     return NextResponse.json({ error: 'DATABASE_URL not configured' }, { status: 500 })
@@ -39,6 +45,7 @@ export async function POST() {
 
     return NextResponse.json({ ok: true, message: 'Database seeded successfully' })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    console.error('Seed failed:', err?.message)
+    return NextResponse.json({ error: 'Seeding failed' }, { status: 500 })
   }
 }

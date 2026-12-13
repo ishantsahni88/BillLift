@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless'
 import type { Bill, BillInput, BillStatus, BillOcrResult } from '@/lib/types'
-import { addPayment } from '@/lib/payments-store'
+import { addPayment, paymentExistsForSession } from '@/lib/payments-store'
 
 const DATABASE_URL = process.env.DATABASE_URL
 
@@ -443,7 +443,7 @@ export function newBill(input: BillInput): Bill {
     status: 'pending',
     createdAt: new Date().toISOString(),
     evidenceUrl: input.evidenceUrl ?? null,
-    evidenceOcr: null,
+    evidenceOcr: input.evidenceOcr ?? null,
     ownerPhone: input.ownerPhone ?? null,
     ownerEmail: input.ownerEmail ?? null,
     isTest: false,
@@ -535,8 +535,16 @@ export async function recordPayment(
   amount: number,
   payerName?: string | null,
   payerPhone?: string | null,
-  payerEmail?: string | null
+  payerEmail?: string | null,
+  opts?: { method?: 'stripe' | 'venmo' | 'manual'; stripeSessionId?: string | null }
 ): Promise<Bill | null> {
+  // Webhook replay guard: a Stripe session may only be counted once per bill.
+  // Returns null on duplicate so callers skip re-notification too.
+  if (opts?.stripeSessionId) {
+    try {
+      if (await paymentExistsForSession(opts.stripeSessionId, id)) return null
+    } catch {}
+  }
   // We always update the bill first. If DB mode succeeds and payments-store is
   // available, we additionally create a ledger row (best-effort; failure must not
   // break the bill update per the ledger design requirement).
@@ -553,11 +561,12 @@ export async function recordPayment(
     billId: billResult.id,
     donorEmail: (payerEmail ?? billResult.payerEmail) ?? null,
     donorName: (payerName ?? billResult.payerName) ?? null,
-    method: 'manual',
+    method: opts?.method ?? 'manual',
     grossCents: Math.round(amount * 100),
     feeCents: 0,
     netCents: Math.round(amount * 100),
     status: 'counted',
+    stripeSessionId: opts?.stripeSessionId ?? null,
   })
 
   return billResult

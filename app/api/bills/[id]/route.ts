@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server'
 import { getBill, updateBill, deleteBill, recordPayment } from '@/lib/store'
 import { isAdminAuthed } from '@/lib/auth'
-import { notifyBillStatusChanged, notifyContributionReceived } from '@/lib/notifications'
+import {
+  notifyBillStatusChanged,
+  notifyContributionReceived,
+  notifyBillCleared,
+} from '@/lib/notifications'
 
 interface RouteContext {
   params: { id: string }
@@ -19,8 +23,20 @@ export async function PATCH(req: Request, ctx: RouteContext) {
   const patch = await req.json().catch(() => null)
   if (!patch) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
 
-  // Payment recording is public (anyone can donate)
+  // Manual payment recording (the no-Stripe fallback the pay page uses when
+  // Stripe is not enabled). When Stripe IS configured, real payments arrive
+  // via the verified webhook — an anonymous manual record would let anyone
+  // mark bills paid for free, so it requires admin auth in that case.
+  // REQUIRE_ADMIN_FOR_MANUAL_PAYMENTS=1 forces the gate even without Stripe.
   if (typeof patch.recordPayment === 'number') {
+    const manualPaymentsAdminOnly =
+      !!process.env.STRIPE_SECRET_KEY || process.env.REQUIRE_ADMIN_FOR_MANUAL_PAYMENTS === '1'
+    if (manualPaymentsAdminOnly && !isAdminAuthed()) {
+      return NextResponse.json(
+        { error: 'Manual payments are disabled. Pay via checkout.' },
+        { status: 401 }
+      )
+    }
     // D3: validate amount server-side before recording anything.
     const amt = patch.recordPayment
     if (!Number.isFinite(amt) || amt <= 0) {
@@ -50,24 +66,24 @@ export async function PATCH(req: Request, ctx: RouteContext) {
     )
     if (!bill) return NextResponse.json({ error: 'Bill not found' }, { status: 404 })
 
-    // Fire-and-forget: notify bill owner that a contribution was received
-    // (only if owner has email configured)
+    // Fire-and-forget: notify bill owner (cleared variant when this payment
+    // fully funded the bill, mirroring the webhook path).
     if (bill.ownerEmail) {
       const donorName = patch.payerName || 'Someone'
       const contributionAmount = patch.recordPayment
-      void notifyContributionReceived(
-        bill.ownerEmail,
-        {
-          studentName: bill.studentName,
-          billId: bill.billId,
-          currency: bill.currency,
-          amountPaid: Number(bill.amountPaid || 0),
-          amount: Number(bill.amount),
-          billType: bill.billType,
-        },
-        donorName,
-        contributionAmount
-      )
+      const noteBill = {
+        studentName: bill.studentName,
+        billId: bill.billId,
+        currency: bill.currency,
+        amountPaid: Number(bill.amountPaid || 0),
+        amount: Number(bill.amount),
+        billType: bill.billType,
+      }
+      if (bill.status === 'paid') {
+        void notifyBillCleared(bill.ownerEmail, noteBill)
+      } else {
+        void notifyContributionReceived(bill.ownerEmail, noteBill, donorName, contributionAmount)
+      }
     }
 
     return NextResponse.json({ bill })

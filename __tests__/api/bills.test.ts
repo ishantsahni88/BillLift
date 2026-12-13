@@ -144,6 +144,30 @@ describe('PATCH /api/bills/[id] recordPayment validation (D3)', () => {
     expect(res.status).toBe(404)
     expect(recordPayment).not.toHaveBeenCalled()
   })
+
+  it('rejects anonymous manual payment when Stripe is configured (webhook-only)', async () => {
+    process.env.STRIPE_SECRET_KEY = 'sk_test_fake'
+    mockIsAdminAuthed.mockReturnValue(false)
+    try {
+      const res = await patch({ recordPayment: 100, payerName: 'Donor' })
+      expect(res.status).toBe(401)
+      expect(recordPayment).not.toHaveBeenCalled()
+    } finally {
+      delete process.env.STRIPE_SECRET_KEY
+    }
+  })
+
+  it('allows manual payment for an authed admin even when Stripe is configured', async () => {
+    process.env.STRIPE_SECRET_KEY = 'sk_test_fake'
+    mockIsAdminAuthed.mockReturnValue(true)
+    try {
+      const res = await patch({ recordPayment: 100, payerName: 'Donor' })
+      expect(res.status).toBe(200)
+      expect(recordPayment).toHaveBeenCalled()
+    } finally {
+      delete process.env.STRIPE_SECRET_KEY
+    }
+  })
 })
 
 describe('POST /api/bills', () => {

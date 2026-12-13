@@ -17,23 +17,21 @@ export async function POST(req: Request) {
   const body = await req.text()
   const signature = req.headers.get('stripe-signature') || ''
 
-  if (!process.env.STRIPE_WEBHOOK_SECRET) {
-    // Webhook secret not configured - still process but log warning
-    console.warn('STRIPE_WEBHOOK_SECRET not configured - skipping signature verification')
+  // Fail closed: without a webhook secret we cannot verify the caller, and
+  // trusting an unsigned body would let anyone forge "payments".
+  if (!process.env.STRIPE_WEBHOOK_SECRET || !process.env.STRIPE_SECRET_KEY) {
+    console.error('Webhook received but Stripe is not configured (missing STRIPE_SECRET_KEY or STRIPE_WEBHOOK_SECRET)')
+    return NextResponse.json({ error: 'Webhook not configured' }, { status: 503 })
   }
 
   let event: Stripe.Event
   try {
-    if (process.env.STRIPE_WEBHOOK_SECRET && process.env.STRIPE_SECRET_KEY) {
-      const stripeClient = getStripe()
-      event = stripeClient!.webhooks.constructEvent(
-        body,
-        signature,
-        process.env.STRIPE_WEBHOOK_SECRET
-      )
-    } else {
-      event = JSON.parse(body) as Stripe.Event
-    }
+    const stripeClient = getStripe()
+    event = stripeClient!.webhooks.constructEvent(
+      body,
+      signature,
+      process.env.STRIPE_WEBHOOK_SECRET
+    )
   } catch (err: any) {
     console.error('Webhook signature verification failed:', err.message)
     return NextResponse.json({ error: 'Webhook signature verification failed' }, { status: 400 })
@@ -51,7 +49,11 @@ export async function POST(req: Request) {
         const amount = session.amount_total ? session.amount_total / 100 : 0
         const bill = await getBill(billId)
         if (bill) {
-          const updated = await recordPayment(billId, amount, payerName, null, payerEmail)
+          // stripeSessionId makes replays idempotent (see recordPayment guard).
+          const updated = await recordPayment(billId, amount, payerName, null, payerEmail, {
+            method: 'stripe',
+            stripeSessionId: session.id,
+          })
           console.log(`Payment recorded for bill ${billId}: ${amount}`)
           // Poster notification (Phase 1): previously only the manual PATCH
           // path notified. Fire-and-forget so email failure can't break the webhook.
